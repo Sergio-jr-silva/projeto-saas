@@ -54,6 +54,7 @@ export interface FornecedorServicoItem {
   email: string;
   telefone: string;
   whatsapp?: string;
+  urlAcesso?: string;
   linkAcesso?: string;
   codigoHash?: string;
   temProposta: boolean;
@@ -76,6 +77,7 @@ export interface EnviarCotacaoServicoResponse {
     fornecedor?: string;
     status: 'Preparado' | 'Falha' | 'Enviado' | string;
     motivo?: string | null;
+    urlAcesso?: string;
     linkAcesso?: string;
   }>;
 }

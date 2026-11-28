@@ -31,6 +31,7 @@ export const CotacaoServicoDetalhePage: React.FC = () => {
   const [copiedToken, setCopiedToken] = useState<string | null>(null);
   const [msgSucesso, setMsgSucesso] = useState<string | null>(null);
   const [msgErro, setMsgErro] = useState<string | null>(null);
+  const [linkErro, setLinkErro] = useState<string | null>(null);
   const [fornecedoresDisponiveis, setFornecedoresDisponiveis] = useState<any[]>([]);
   const [fornecedorSelecionado, setFornecedorSelecionado] = useState('');
   const [resultadoEnvio, setResultadoEnvio] = useState<EnviarCotacaoServicoResponse | null>(null);
@@ -67,9 +68,11 @@ export const CotacaoServicoDetalhePage: React.FC = () => {
   const handleEnviar = async () => {
     if (!id || envioLock.current) return;
     setMsgErro(null);
+    setMsgSucesso(null);
+    setLinkErro(null);
     setResultadoEnvio(null);
-    if (!cotacao?.titulo?.trim() || !cotacao?.atividades?.length) { setMsgErro('Informe o título e adicione ao menos uma atividade antes de enviar.'); return; }
-    if (!cotacao.dataLimiteResposta || Number.isNaN(Date.parse(cotacao.dataLimiteResposta)) || new Date(cotacao.dataLimiteResposta) <= new Date()) { setMsgErro('Defina um prazo de resposta válido, futuro, antes do envio.'); return; }
+    if (!cotacao?.titulo?.trim() || !cotacao?.atividades?.length) { setMsgErro('Informe o t?tulo e adicione ao menos uma atividade antes de enviar.'); return; }
+    if (!cotacao.dataLimiteResposta || Number.isNaN(Date.parse(cotacao.dataLimiteResposta)) || new Date(cotacao.dataLimiteResposta) <= new Date()) { setMsgErro('Defina um prazo de resposta v?lido, futuro, antes do envio.'); return; }
     if (!cotacao?.fornecedores?.length) { setMsgErro('Selecione e vincule ao menos um fornecedor antes do envio.'); return; }
     const semContato = cotacao.fornecedores.filter((f) => {
       const emailValido = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email?.trim() || '');
@@ -77,27 +80,59 @@ export const CotacaoServicoDetalhePage: React.FC = () => {
       const whatsappValido = (f.whatsapp || '').replace(/\D/g, '').length >= 10;
       return !emailValido && !telefoneValido && !whatsappValido;
     });
-    if (semContato.length) setMsgErro(`Contato válido não encontrado para: ${semContato.map((f) => f.razaoSocial).join(', ')}. O resultado abaixo mostrará a validação da API por fornecedor.`);
+    if (semContato.length) setMsgErro(`Contato v?lido n?o encontrado para: ${semContato.map((f) => f.razaoSocial).join(', ')}. O envio tentar? os fornecedores selecionados; confira o resultado por fornecedor retornado pela API.`);
     envioLock.current = true;
     setEnviando(true);
     try {
       const payload: EnviarCotacaoServicoRequest = { fornecedoresIds: cotacao.fornecedores.map((f) => f.fornecedorId) };
       const resposta = await api.post<EnviarCotacaoServicoResponse>(`/servicos/${id}/enviar`, payload);
       setResultadoEnvio(resposta);
-      setMsgSucesso(resposta.mensagem || 'Resultado do preparo de acesso recebido.');
+      const falhas = resposta.falhas ?? resposta.fornecedores?.filter((r) => r.status === 'Falha').length ?? 0;
+      const ok = resposta.enviados ?? resposta.fornecedores?.filter((r) => r.status !== 'Falha').length ?? 0;
+      setMsgSucesso(resposta.mensagem || (falhas > 0 ? `Acesso preparado com pend?ncias: ${ok} preparado(s), ${falhas} com falha.` : 'Acesso ao portal preparado. Use os links retornados pela API.'));
       await carregarDetalhe();
     } catch (err: any) {
-      setMsgErro(err.response?.data?.erro || err.message || 'Erro ao enviar cotação.');
+      setMsgErro(err.response?.data?.erro || err.message || 'Erro ao solicitar a gera??o do acesso ao portal. Nenhum link foi confirmado pela API.');
     } finally {
       envioLock.current = false;
       setEnviando(false);
     }
   };
 
-  const copiarLink = (link: string, tokenId: string) => {
-    navigator.clipboard.writeText(link);
-    setCopiedToken(tokenId);
-    setTimeout(() => setCopiedToken(null), 2500);
+  const obterUrlPortal = (item: { urlAcesso?: string; linkAcesso?: string }) => item.urlAcesso || item.linkAcesso || '';
+
+  const urlPortalInseguraEmProducao = (link: string) => {
+    try {
+      const url = new URL(link);
+      const hostLocal = ['localhost', '127.0.0.1'].includes(window.location.hostname);
+      return !hostLocal && url.protocol !== 'https:';
+    } catch {
+      return true;
+    }
+  };
+
+  const copiarLink = async (link: string, tokenId: string) => {
+    setLinkErro(null);
+    if (!link || urlPortalInseguraEmProducao(link)) {
+      setLinkErro('A API retornou um link inválido ou sem HTTPS para produção. Solicite a correção do domínio seguro antes de compartilhar.');
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(link);
+      setCopiedToken(tokenId);
+      setTimeout(() => setCopiedToken(null), 2500);
+    } catch {
+      setLinkErro('Não foi possível copiar o link. Verifique a permissão da área de transferência do navegador.');
+    }
+  };
+
+  const compartilharWhatsApp = (link: string) => {
+    if (!link || urlPortalInseguraEmProducao(link)) {
+      setLinkErro('A API retornou um link inválido ou HTTP em produção. O compartilhamento foi bloqueado até a correção do HTTPS.');
+      return;
+    }
+    const shareUrl = `https://wa.me/?text=${encodeURIComponent(`Acesse a cotação de serviço: ${link}`)}`;
+    window.open(shareUrl, '_blank', 'noopener,noreferrer');
   };
 
   const abrirPdf = () => {
@@ -194,7 +229,35 @@ export const CotacaoServicoDetalhePage: React.FC = () => {
         </div>
       )}
       {msgErro && <div role="alert" style={{ background:'#fff7ed', border:'1px solid #fdba74', padding:12, borderRadius:8, color:'#9a3412' }}><AlertCircle size={16} style={{ verticalAlign:'middle', marginRight:8 }} />{msgErro}</div>}
-      {resultadoEnvio?.fornecedores && <div className="card" style={{padding:18}}><h3>Resultado por fornecedor</h3><p>{resultadoEnvio.mensagem}</p>{resultadoEnvio.fornecedores.map((r:any) => <div key={r.fornecedorId} style={{padding:'8px 0',borderBottom:'1px solid var(--border)'}}><strong>{r.fornecedor || r.fornecedorId}</strong>: {r.status} {r.motivo && `— ${r.motivo}`} {r.linkAcesso && <span><button className="btn btn-secondary" onClick={() => copiarLink(r.linkAcesso,r.fornecedorId)}>Copiar link do portal</button> <a href={`https://wa.me/?text=${encodeURIComponent(`Acesse a cotação de serviço: ${r.linkAcesso}`)}`} target="_blank" rel="noreferrer">Abrir WhatsApp</a></span>}</div>)}</div>}
+      {linkErro && <div role="alert" style={{ background:'#fff7ed', border:'1px solid #fdba74', padding:12, borderRadius:8, color:'#9a3412' }}><AlertCircle size={16} style={{ verticalAlign:'middle', marginRight:8 }} />{linkErro}</div>}
+      {resultadoEnvio?.fornecedores && (
+        <div className="card" style={{ padding: 18 }}>
+          <h3 style={{ marginTop: 0 }}>Resultado por fornecedor</h3>
+          <p style={{ color: 'var(--text-muted)' }}>{resultadoEnvio.mensagem}</p>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            {resultadoEnvio.fornecedores.map((r) => {
+              const link = obterUrlPortal(r);
+              const inseguro = !!link && urlPortalInseguraEmProducao(link);
+              return (
+                <div key={r.fornecedorId} style={{ padding: '10px 0', borderBottom: '1px solid var(--border)' }}>
+                  <div><strong>{r.fornecedor || r.fornecedorId}</strong>: {r.status}{r.motivo ? ` ? ${r.motivo}` : ''}</div>
+                  {link ? (
+                    <div style={{ marginTop: 8, display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                      <code style={{ fontSize: 12, background: '#f1f5f9', padding: '4px 6px', borderRadius: 4, wordBreak: 'break-all' }}>{link}</code>
+                      <button className="btn btn-secondary" type="button" onClick={() => copiarLink(link, r.fornecedorId)}>Copiar link</button>
+                      <button className="btn btn-secondary" type="button" disabled={inseguro} onClick={() => compartilharWhatsApp(link)}>Compartilhar via WhatsApp</button>
+                      <button className="btn btn-secondary" type="button" disabled={inseguro} aria-label="Abrir portal" onClick={() => window.open(link, '_blank', 'noopener,noreferrer')}>Abrir portal</button>
+                      {inseguro && <span role="alert" style={{ color: '#b91c1c' }}>A API retornou link HTTP/inv?lido; bloqueado em produ??o at? corre??o para HTTPS.</span>}
+                    </div>
+                  ) : (
+                    <div style={{ marginTop: 6, color: 'var(--text-muted)', fontSize: 13 }}>Nenhum link de acesso foi retornado pela API para este fornecedor.</div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {/* METRICAS DA COTAÇÃO */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '16px' }}>
@@ -405,8 +468,10 @@ export const CotacaoServicoDetalhePage: React.FC = () => {
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
           {cotacao.status === 'Rascunho' && <div style={{display:'flex',gap:8,alignItems:'center',flexWrap:'wrap'}}><select aria-label="Selecionar fornecedor" value={fornecedorSelecionado} onChange={e=>setFornecedorSelecionado(e.target.value)}><option value="">Selecionar fornecedor cadastrado</option>{fornecedoresDisponiveis.filter(f=>!cotacao.fornecedores.some(c=>c.fornecedorId===f.id)).map(f=><option key={f.id} value={f.id}>{f.nomeFantasia || f.razaoSocial} — {f.email || f.telefone || 'sem contato'}</option>)}</select><button className="btn btn-secondary" disabled={!fornecedorSelecionado} onClick={vincularFornecedor}>Vincular fornecedor</button></div>}
-          {cotacao.fornecedores.map((f) => {
+            {cotacao.fornecedores.map((f) => {
             const copiado = copiedToken === f.id;
+              const linkPortal = obterUrlPortal(f);
+              const linkInseguro = !!linkPortal && urlPortalInseguraEmProducao(linkPortal);
             return (
               <div
                 key={f.id}
@@ -444,24 +509,27 @@ export const CotacaoServicoDetalhePage: React.FC = () => {
                     </div>
                   )}
 
-                  {f.linkAcesso ? (
+                  {linkPortal ? (
                     <div style={{ display: 'flex', gap: '8px' }}>
                       <button
-                        onClick={() => copiarLink(f.linkAcesso!, f.id)}
+                        onClick={() => copiarLink(linkPortal, f.id)}
                         className="btn btn-secondary"
                         style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px' }}
                       >
                         {copiado ? <Check size={14} color="#16a34a" /> : <Copy size={14} />}
                         {copiado ? 'Copiado!' : 'Copiar Link do Portal'}
                       </button>
-                      <button
-                        onClick={() => window.open(f.linkAcesso, '_blank')}
+                      {!linkInseguro && <button
+                        onClick={() => window.open(linkPortal, '_blank', 'noopener,noreferrer')}
                         className="btn btn-secondary"
-                        title="Abrir Portal do Fornecedor"
+                        aria-label="Abrir portal do fornecedor"
+                        title="Abrir portal usando a URL retornada pela API"
                         style={{ padding: '8px' }}
                       >
                         <ExternalLink size={15} />
-                      </button>
+                      </button>}
+                      {!linkInseguro && <button onClick={() => compartilharWhatsApp(linkPortal)} className="btn btn-secondary">WhatsApp</button>}
+                      {linkInseguro && <span role="alert" style={{ color:'#b91c1c', maxWidth:260 }}>A API retornou URL HTTP/inválida; abrir e compartilhar estão bloqueados em produção.</span>}
                     </div>
                   ) : (
                     <span style={{ fontSize: '12px', color: 'var(--text-muted)', fontStyle: 'italic' }}>

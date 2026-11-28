@@ -18,12 +18,29 @@ public class ServicosController : ControllerBase
     private readonly NexoDbContext _db;
     private readonly ITenantContext _tenant;
     private readonly IAuditService _audit;
+    private readonly IConfiguration _config;
 
-    public ServicosController(NexoDbContext db, ITenantContext tenant, IAuditService audit)
+    public ServicosController(NexoDbContext db, ITenantContext tenant, IAuditService audit, IConfiguration config)
     {
         _db = db;
         _tenant = tenant;
         _audit = audit;
+        _config = config;
+    }
+
+    private string PublicPortalBaseUrl()
+    {
+        var configured = _config["Portal:BaseUrl"];
+        if (string.IsNullOrWhiteSpace(configured))
+            throw new InvalidOperationException("Portal:BaseUrl nao configurado.");
+        var url = configured.Trim().TrimEnd('/');
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || (uri.Scheme != Uri.UriSchemeHttps && uri.Scheme != Uri.UriSchemeHttp))
+            throw new InvalidOperationException("Portal:BaseUrl invalido.");
+        if (uri.Host.Equals("localhost", StringComparison.OrdinalIgnoreCase) || uri.Host == "127.0.0.1")
+            throw new InvalidOperationException("Portal:BaseUrl nao pode ser localhost em producao.");
+        return uri.Scheme == Uri.UriSchemeHttp
+            ? url.Replace("http://", "https://", StringComparison.OrdinalIgnoreCase)
+            : url;
     }
 
     [HttpGet]
@@ -102,7 +119,7 @@ public class ServicosController : ControllerBase
 
         if (c == null) return NotFound(new { erro = "Cotação de serviço não encontrada." });
 
-        var baseUrl = $"{Request.Scheme}://{Request.Host}";
+        var baseUrl = PublicPortalBaseUrl();
 
         return Ok(new
         {
@@ -350,7 +367,7 @@ public class ServicosController : ControllerBase
         var fornecedoresServico = c.Fornecedores.ToDictionary(f => f.FornecedorId);
         var resultados = new List<object>();
         var totalPreparados = 0;
-        var baseUrl = $"{Request.Scheme}://{Request.Host}";
+        var baseUrl = PublicPortalBaseUrl();
 
         foreach (var fornecedorId in fornecedorIds)
         {
@@ -852,22 +869,21 @@ public class ServicosController : ControllerBase
 
     [HttpGet("{id:guid}/imprimir")]
     [HttpGet("{id:guid}/pdf")]
-    [AllowAnonymous]
+    [Authorize]
     public async Task<IActionResult> ImprimirCotacaoServico(Guid id)
     {
         var cs = await _db.CotacoesServico
-            .IgnoreQueryFilters()
             .Include(x => x.Atividades)
             .Include(x => x.Fornecedores)
             .FirstOrDefaultAsync(x => x.Id == id);
 
         if (cs == null) return NotFound(new { erro = "Cotação de serviço não encontrada." });
 
-        var tenant = await _db.Tenants.IgnoreQueryFilters().FirstOrDefaultAsync(t => t.Id == cs.TenantId);
+        var tenant = await _db.Tenants.FirstOrDefaultAsync(t => t.Id == cs.TenantId);
         Usuario? comprador = null;
         if (cs.ResponsavelId.HasValue)
         {
-            comprador = await _db.Usuarios.IgnoreQueryFilters().FirstOrDefaultAsync(u => u.Id == cs.ResponsavelId.Value);
+            comprador = await _db.Usuarios.FirstOrDefaultAsync(u => u.Id == cs.ResponsavelId.Value);
         }
 
         var html = PdfDocumentService.GerarHtmlCotacaoServico(cs, tenant, comprador);
@@ -876,11 +892,10 @@ public class ServicosController : ControllerBase
 
     [HttpGet("ordens/{ordemId:guid}/imprimir")]
     [HttpGet("ordens/{ordemId:guid}/pdf")]
-    [AllowAnonymous]
+    [Authorize]
     public async Task<IActionResult> ImprimirOrdemServico(Guid ordemId)
     {
         var os = await _db.OrdensServico
-            .IgnoreQueryFilters()
             .Include(x => x.Fornecedor)
             .Include(x => x.CotacaoServico)
             .Include(x => x.PropostaServico)
@@ -890,11 +905,11 @@ public class ServicosController : ControllerBase
 
         if (os == null) return NotFound(new { erro = "Ordem de serviço não encontrada." });
 
-        var tenant = await _db.Tenants.IgnoreQueryFilters().FirstOrDefaultAsync(t => t.Id == os.TenantId);
+        var tenant = await _db.Tenants.FirstOrDefaultAsync(t => t.Id == os.TenantId);
         Usuario? comprador = null;
         if (os.AprovadoPorId.HasValue)
         {
-            comprador = await _db.Usuarios.IgnoreQueryFilters().FirstOrDefaultAsync(u => u.Id == os.AprovadoPorId.Value);
+            comprador = await _db.Usuarios.FirstOrDefaultAsync(u => u.Id == os.AprovadoPorId.Value);
         }
 
         var html = PdfDocumentService.GerarHtmlOrdemServico(os, tenant, comprador);

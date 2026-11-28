@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Nexo.Api.Data;
 using Nexo.Api.Models;
@@ -14,14 +15,19 @@ public class PortalServicoController : ControllerBase
 {
     private readonly NexoDbContext _db;
     private readonly IAuditService _audit;
+    private readonly IConfiguration _config;
 
-    public PortalServicoController(NexoDbContext db, IAuditService audit)
+    public PortalServicoController(NexoDbContext db, IAuditService audit, IConfiguration config)
     {
         _db = db;
         _audit = audit;
+        _config = config;
     }
 
+    private bool AcessoExpirado(AcessoFornecedorServico acesso) => acesso.ExpiraEm < DateTime.UtcNow;
+
     [HttpGet("{token}/validar")]
+    [EnableRateLimiting("portal-acesso")]
     public async Task<IActionResult> ValidarAcesso(string token)
     {
         var acesso = await _db.AcessosFornecedorServico
@@ -66,6 +72,7 @@ public class PortalServicoController : ControllerBase
     }
 
     [HttpGet("{token}/detalhes")]
+    [EnableRateLimiting("portal")]
     public async Task<IActionResult> ObterDetalhes(string token)
     {
         var acesso = await _db.AcessosFornecedorServico
@@ -82,6 +89,8 @@ public class PortalServicoController : ControllerBase
 
         if (acesso == null || acesso.Revogado)
             return NotFound(new { erro = "Acesso não encontrado." });
+        if (AcessoExpirado(acesso))
+            return BadRequest(new { erro = "O prazo limite para esta cotação de serviços expirou." });
 
         var fs = acesso.FornecedorServico;
         var cs = fs?.CotacaoServico;
@@ -187,6 +196,7 @@ public class PortalServicoController : ControllerBase
     }
 
     [HttpPost("{token}/proposta")]
+    [EnableRateLimiting("portal")]
     public async Task<IActionResult> SalvarProposta(string token, [FromBody] SalvarPropostaServicoRequest r)
     {
         var acesso = await _db.AcessosFornecedorServico
@@ -200,6 +210,8 @@ public class PortalServicoController : ControllerBase
 
         if (acesso == null || acesso.Revogado)
             return NotFound(new { erro = "Acesso inválido." });
+        if (AcessoExpirado(acesso))
+            return BadRequest(new { erro = "O prazo limite para esta cotação de serviços expirou." });
 
         var fs = acesso.FornecedorServico;
         var cs = fs?.CotacaoServico;
@@ -252,6 +264,16 @@ public class PortalServicoController : ControllerBase
         proposta.ContatoTelefone = r.ContatoTelefone?.Trim() ?? "";
         proposta.ContatoEmail = r.ContatoEmail?.Trim() ?? "";
 
+        if (fs?.Proposta?.Status == "Enviada")
+            return BadRequest(new { erro = "A proposta já foi enviada e não pode ser alterada." });
+
+        if (r.Etapas != null)
+        {
+            var atividadesValidas = cs.Atividades.Select(a => a.Id).ToHashSet();
+            if (r.Etapas.Any(e => !atividadesValidas.Contains(e.AtividadeServicoId)))
+                return BadRequest(new { erro = "Uma ou mais etapas não pertencem a esta cotação." });
+        }
+
         // Atualizar etapas
         proposta.Etapas.Clear();
         if (r.Etapas != null)
@@ -284,7 +306,7 @@ public class PortalServicoController : ControllerBase
                 Cotacao = cs.Numero,
                 proposta.ValorTotal,
                 proposta.PrazoExecucaoDias
-            });
+            }, cs.TenantId);
         }
         else
         {
@@ -302,6 +324,7 @@ public class PortalServicoController : ControllerBase
     }
 
     [HttpPost("{token}/recusar")]
+    [EnableRateLimiting("portal")]
     public async Task<IActionResult> RecusarCotacao(string token, [FromBody] RecusarCotacaoServicoRequest r)
     {
         var acesso = await _db.AcessosFornecedorServico
@@ -311,6 +334,8 @@ public class PortalServicoController : ControllerBase
 
         if (acesso == null || acesso.Revogado)
             return NotFound(new { erro = "Acesso inválido." });
+        if (AcessoExpirado(acesso))
+            return BadRequest(new { erro = "O prazo limite para esta cotação de serviços expirou." });
 
         var fs = acesso.FornecedorServico;
         if (fs == null) return NotFound(new { erro = "Registro não encontrado." });

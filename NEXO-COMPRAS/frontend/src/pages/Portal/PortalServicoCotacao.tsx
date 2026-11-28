@@ -23,6 +23,7 @@ export const PortalServicoCotacaoPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [erroValidacao, setErroValidacao] = useState<string | null>(null);
   const [sucessoMsg, setSucessoMsg] = useState<string | null>(null);
+  const [msgErro, setMsgErro] = useState<string | null>(null);
   const [salvando, setSalvando] = useState(false);
 
   const [cotacao, setCotacao] = useState<any>(null);
@@ -141,6 +142,7 @@ export const PortalServicoCotacaoPage: React.FC = () => {
     if (!token) return;
     setSalvando(true);
     setSucessoMsg(null);
+    setMsgErro(null);
 
     try {
       const etapasPayload = (cotacao?.atividades || []).map((at: any) => {
@@ -184,10 +186,12 @@ export const PortalServicoCotacaoPage: React.FC = () => {
       };
 
       const res = await api.post<any>(`/portal-servico/${token}/proposta`, payload);
+      setMsgErro(null);
       setSucessoMsg(res.mensagem || 'Proposta atualizada com sucesso!');
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (err: any) {
-      alert(err.message || 'Erro ao submeter proposta.');
+      setMsgErro(err.response?.data?.erro || err.message || 'Erro ao submeter proposta. Tente novamente.');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     } finally {
       setSalvando(false);
     }
@@ -200,7 +204,8 @@ export const PortalServicoCotacaoPage: React.FC = () => {
       setRecusado(true);
       setModalRecusa(false);
     } catch (err: any) {
-      alert(err.message || 'Erro ao registrar recusa.');
+      setMsgErro(err.response?.data?.erro || err.message || 'Erro ao registrar recusa. Tente novamente.');
+      setModalRecusa(false);
     }
   };
 
@@ -298,6 +303,12 @@ export const PortalServicoCotacaoPage: React.FC = () => {
           <div style={{ backgroundColor: '#ecfdf5', border: '1px solid #a7f3d0', padding: '16px 20px', borderRadius: '8px', color: '#065f46', display: 'flex', alignItems: 'center', gap: '10px', fontSize: '14px', fontWeight: 700 }}>
             <CheckCircle2 size={20} />
             <span>{sucessoMsg}</span>
+          </div>
+        )}
+        {msgErro && (
+          <div role="alert" style={{ backgroundColor: '#fff7ed', border: '1px solid #fdba74', padding: '16px 20px', borderRadius: '8px', color: '#9a3412', display: 'flex', alignItems: 'center', gap: '10px', fontSize: '14px', fontWeight: 700 }}>
+            <AlertTriangle size={20} />
+            <span>{msgErro}</span>
           </div>
         )}
 

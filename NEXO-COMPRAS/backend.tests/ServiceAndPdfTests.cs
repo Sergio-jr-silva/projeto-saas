@@ -311,7 +311,9 @@ public class ServiceAndPdfTests : IClassFixture<WebApplicationFactory<Program>>
         Assert.NotEmpty(jsonAprov.GetProperty("ordemServicoNumero").GetString()!);
 
         // 9. Validar Geração do PDF / Impressão da Ordem de Serviço
-        var resPdfOs = await _client.GetAsync($"/api/servicos/ordens/{ordemServicoId}/pdf");
+        var reqPdfOs = new HttpRequestMessage(HttpMethod.Get, $"/api/servicos/ordens/{ordemServicoId}/pdf");
+        reqPdfOs.Headers.Authorization = new AuthenticationHeaderValue("Bearer", tokenTenantA);
+        var resPdfOs = await _client.SendAsync(reqPdfOs);
         Assert.Equal(HttpStatusCode.OK, resPdfOs.StatusCode);
         var htmlOs = await resPdfOs.Content.ReadAsStringAsync();
         Assert.Contains("Ordem de Serviço", htmlOs);

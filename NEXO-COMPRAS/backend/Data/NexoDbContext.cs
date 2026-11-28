@@ -310,6 +310,7 @@ public class NexoDbContext : DbContext
         b.Entity<AcessoFornecedorServico>(e =>
         {
             e.HasIndex(x => x.FornecedorServicoId).IsUnique();
+            e.HasIndex(x => x.Token).IsUnique();
             e.Property(x => x.Token).HasMaxLength(64);
             e.HasOne(x => x.FornecedorServico).WithOne(c => c.Acesso).HasForeignKey<AcessoFornecedorServico>(x => x.FornecedorServicoId).OnDelete(DeleteBehavior.Cascade);
         });
