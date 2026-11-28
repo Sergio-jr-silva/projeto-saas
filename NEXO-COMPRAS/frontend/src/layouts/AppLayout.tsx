@@ -191,7 +191,6 @@ export const AppLayout: React.FC = () => {
             <>
               <SectionTitle title="PRINCIPAL" />
               <NavItem to="/dashboard" icon={LayoutDashboard} label="Dashboard" />
-              <NavItem to="/filiais" icon={Store} label="Filiais e Unidades" />
               <NavItem to="/produtos" icon={Package} label="Produtos e Estoque" />
               <NavItem to="/fornecedores" icon={Users} label="Fornecedores" />
 
@@ -209,12 +208,12 @@ export const AppLayout: React.FC = () => {
 
               <SectionTitle title="ANÁLISE" />
               <NavItem to="/relatorios" icon={BarChart3} label="Relatórios" />
-              <NavItem to="/economia" icon={TrendingDown} label="Economia e Indicadores" />
-              <NavItem to="/analise-fornecedores" icon={Building2} label="Análise de Fornecedores" />
+              <NavItem to="/economias" icon={TrendingDown} label="Economias" />
+              <NavItem to="/indicadores" icon={Building2} label="Indicadores" />
 
               <SectionTitle title="SISTEMA" />
               <NavItem to="/usuarios" icon={ShieldCheck} label="Usuários e Permissões" />
-              <NavItem to="/assinatura" icon={CreditCard} label="Assinatura e Planos" />
+              <NavItem to="/assinatura" icon={CreditCard} label="Assinatura" />
               <NavItem to="/configuracoes" icon={Settings} label="Configurações" />
             </>
           )}

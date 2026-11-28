@@ -53,6 +53,7 @@ export interface FornecedorServicoItem {
   cnpj: string;
   email: string;
   telefone: string;
+  whatsapp?: string;
   linkAcesso?: string;
   codigoHash?: string;
   temProposta: boolean;
@@ -60,6 +61,23 @@ export interface FornecedorServicoItem {
   valorTotalProposta?: number;
   prazoExecucaoDias?: number;
   pontuacaoPonderada?: number;
+}
+
+export interface EnviarCotacaoServicoRequest { fornecedoresIds: string[]; }
+
+export interface EnviarCotacaoServicoResponse {
+  mensagem: string;
+  status: string;
+  totalFornecedores: number;
+  enviados: number;
+  falhas: number;
+  fornecedores: Array<{
+    fornecedorId: string;
+    fornecedor?: string;
+    status: 'Preparado' | 'Falha' | 'Enviado' | string;
+    motivo?: string | null;
+    linkAcesso?: string;
+  }>;
 }
 
 export interface CotacaoServicoListaItem {

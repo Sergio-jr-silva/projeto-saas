@@ -13,6 +13,19 @@ public record RegisterTenantRequest(string RazaoSocial, string NomeFantasia, str
 
 public record UpdateTenantStatusRequest(string Status, string? Motivo = null);
 public record UpdateTenantSlugRequest(string Slug, string? Justificativa = null);
+public record UpdateAdminFilialRequest(
+    Guid? TenantId = null,
+    string? Codigo = null,
+    string? Nome = null,
+    string? Cnpj = null,
+    string? Endereco = null,
+    string? Cidade = null,
+    string? Uf = null,
+    string? Telefone = null,
+    string? Email = null,
+    string? Responsavel = null,
+    bool? Ativa = null,
+    string? Motivo = null);
 public record CreatePlanRequest(string Nome, decimal Mensalidade, int MaxUsuarios, int MaxFiliais, int MaxFornecedores, int MaxCotacoesMes, string RecursosJson);
 public record AdminDashboardDto(int TotalTenants, int TenantsAtivos, int TenantsBloqueados, int TotalUsuarios, decimal MrrEstimado, List<TenantSummaryDto> UltimosTenants);
 

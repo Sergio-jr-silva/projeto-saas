@@ -146,6 +146,7 @@ public class ServicosController : ControllerBase
             c.AprovadoPorNome,
             c.AprovadoEm,
             c.ObservacaoAprovacao,
+            c.TimelineJson,
             Atividades = c.Atividades.OrderBy(a => a.Ordem).Select(a => new
             {
                 a.Id,
@@ -309,9 +310,10 @@ public class ServicosController : ControllerBase
     }
 
     [HttpPost("{id:guid}/enviar")]
-    public async Task<IActionResult> EnviarParaFornecedores(Guid id)
+    public async Task<IActionResult> EnviarParaFornecedores(Guid id, [FromBody] EnviarCotacaoServicoRequest? request = null)
     {
         var c = await _db.CotacoesServico
+            .Include(x => x.Atividades)
             .Include(x => x.Fornecedores)
                 .ThenInclude(f => f.Acesso)
             .Include(x => x.Fornecedores)
@@ -319,38 +321,169 @@ public class ServicosController : ControllerBase
             .FirstOrDefaultAsync(x => x.Id == id);
 
         if (c == null) return NotFound(new { erro = "Cotação de serviços não encontrada." });
-        if (c.Fornecedores.Count == 0) return BadRequest(new { erro = "Adicione ao menos um fornecedor para enviar a cotação." });
+        if (c.Atividades.Count == 0) return BadRequest(new { erro = "A cotação precisa ter ao menos uma atividade para ser enviada." });
+        if (c.Status is not ("Rascunho" or "AguardandoPropostas"))
+            return BadRequest(new { erro = $"Não é possível enviar uma cotação com status '{c.Status}'." });
 
-        foreach (var forn in c.Fornecedores)
+        var fornecedorIds = request?.FornecedoresIds?
+            .Where(fornecedorId => fornecedorId != Guid.Empty)
+            .Distinct()
+            .ToList();
+        if (fornecedorIds is { Count: 0 })
+            return BadRequest(new { erro = "Informe ao menos um fornecedor válido para envio." });
+
+        if (fornecedorIds == null)
         {
-            if (forn.Acesso == null)
-            {
-                var tokenBytes = RandomNumberGenerator.GetBytes(32);
-                var token = Convert.ToHexString(tokenBytes).ToLower();
-
-                var codigo = RandomNumberGenerator.GetInt32(100000, 999999).ToString();
-                var hash = BCrypt.Net.BCrypt.HashPassword(codigo);
-
-                var acesso = new AcessoFornecedorServico
-                {
-                    TenantId = c.TenantId,
-                    FornecedorServicoId = forn.Id,
-                    Token = token,
-                    CodigoHash = hash,
-                    ExpiraEm = c.DataLimiteResposta.AddDays(1)
-                };
-                _db.AcessosFornecedorServico.Add(acesso);
-                forn.Acesso = acesso;
-            }
-            forn.Status = "Convidado";
+            fornecedorIds = c.Fornecedores
+                .Where(f => f.Status != "Cancelado")
+                .Select(f => f.FornecedorId)
+                .Distinct()
+                .ToList();
         }
 
-        c.Status = "AguardandoPropostas";
+        if (fornecedorIds.Count == 0)
+            return BadRequest(new { erro = "Adicione ou selecione ao menos um fornecedor para enviar a cotação." });
+
+        var fornecedores = await _db.Fornecedores
+            .Where(f => fornecedorIds.Contains(f.Id))
+            .ToDictionaryAsync(f => f.Id);
+        var fornecedoresServico = c.Fornecedores.ToDictionary(f => f.FornecedorId);
+        var resultados = new List<object>();
+        var totalPreparados = 0;
+        var baseUrl = $"{Request.Scheme}://{Request.Host}";
+
+        foreach (var fornecedorId in fornecedorIds)
+        {
+            if (!fornecedores.TryGetValue(fornecedorId, out var fornecedor))
+            {
+                resultados.Add(new
+                {
+                    fornecedorId,
+                    status = "Falha",
+                    motivo = "Fornecedor não encontrado neste tenant."
+                });
+                continue;
+            }
+
+            if (!fornecedoresServico.TryGetValue(fornecedorId, out var fornecedorServico))
+            {
+                fornecedorServico = new FornecedorServico
+                {
+                    TenantId = c.TenantId,
+                    CotacaoServicoId = c.Id,
+                    FornecedorId = fornecedorId,
+                    Fornecedor = fornecedor,
+                    Status = "Convidado"
+                };
+                c.Fornecedores.Add(fornecedorServico);
+                _db.FornecedoresServico.Add(fornecedorServico);
+                fornecedoresServico.Add(fornecedorId, fornecedorServico);
+            }
+
+            if (!fornecedor.Ativo)
+            {
+                resultados.Add(new
+                {
+                    fornecedorId,
+                    fornecedor = fornecedor.RazaoSocial,
+                    status = "Falha",
+                    motivo = "Fornecedor inativo."
+                });
+                continue;
+            }
+
+            if (!TemContatoValido(fornecedor))
+            {
+                resultados.Add(new
+                {
+                    fornecedorId,
+                    fornecedor = fornecedor.RazaoSocial,
+                    status = "Falha",
+                    motivo = "Fornecedor sem e-mail ou telefone cadastrado."
+                });
+                continue;
+            }
+
+            var acesso = fornecedorServico.Acesso;
+            if (acesso == null)
+            {
+                acesso = new AcessoFornecedorServico
+                {
+                    TenantId = c.TenantId,
+                    FornecedorServicoId = fornecedorServico.Id
+                };
+                _db.AcessosFornecedorServico.Add(acesso);
+                fornecedorServico.Acesso = acesso;
+            }
+
+            acesso.Token = Convert.ToHexString(RandomNumberGenerator.GetBytes(32)).ToLowerInvariant();
+            acesso.CodigoHash = BCrypt.Net.BCrypt.HashPassword(RandomNumberGenerator.GetInt32(100000, 999999).ToString());
+            acesso.ExpiraEm = c.DataLimiteResposta.AddDays(1);
+            acesso.Revogado = false;
+            acesso.Tentativas = 0;
+            acesso.BloqueadoAte = null;
+            acesso.Visualizacoes = 0;
+            acesso.PrimeiraVisualizacaoEm = null;
+            acesso.UltimaVisualizacaoEm = null;
+
+            fornecedorServico.Status = "Convidado";
+            totalPreparados++;
+            resultados.Add(new
+            {
+                fornecedorId,
+                fornecedor = fornecedor.RazaoSocial,
+                status = "Preparado",
+                motivo = (string?)null,
+                linkAcesso = $"{baseUrl}/portal-servico/{acesso.Token}"
+            });
+        }
+
+        if (totalPreparados > 0)
+            c.Status = "AguardandoPropostas";
+
+        var timeline = JsonDocument.Parse(string.IsNullOrWhiteSpace(c.TimelineJson) ? "[]" : c.TimelineJson);
+        if (timeline.RootElement.ValueKind != JsonValueKind.Array)
+            return BadRequest(new { erro = "A linha do tempo da cotação está inválida; corrija os dados antes de enviar." });
+
+        var eventos = timeline.RootElement.EnumerateArray().Select(item => item.Clone()).ToList();
+        eventos.Add(JsonSerializer.SerializeToElement(new
+        {
+            Data = DateTime.UtcNow,
+            Status = c.Status,
+            Descricao = $"Envio preparado para {totalPreparados} fornecedor(es); {resultados.Count - totalPreparados} falha(s).",
+            Usuario = _tenant.UserName ?? "Comprador"
+        }));
+        c.TimelineJson = JsonSerializer.Serialize(eventos);
+
+        _audit.Add("CotacaoServicoEnvioPreparado", "CotacaoServico", c.Id.ToString(), new
+        {
+            c.Numero,
+            TotalFornecedores = resultados.Count,
+            TotalPreparados = totalPreparados,
+            TotalFalhas = resultados.Count - totalPreparados
+        }, c.TenantId);
         await _db.SaveChangesAsync();
 
-        _audit.Add("CotacaoServicoEnviada", "CotacaoServico", c.Id.ToString(), new { c.Numero, TotalFornecedores = c.Fornecedores.Count });
+        return Ok(new
+        {
+            mensagem = totalPreparados > 0
+                ? "Acessos preparados. Nenhuma mensagem externa foi enviada."
+                : "Nenhum fornecedor pôde ser preparado para envio.",
+            c.Status,
+            totalFornecedores = resultados.Count,
+            enviados = totalPreparados,
+            falhas = resultados.Count - totalPreparados,
+            fornecedores = resultados
+        });
+    }
 
-        return Ok(new { mensagem = "Cotação enviada aos fornecedores com sucesso.", status = c.Status });
+    private static bool TemContatoValido(Fornecedor fornecedor)
+    {
+        var emailValido = System.Net.Mail.MailAddress.TryCreate(fornecedor.Email?.Trim(), out var email)
+            && email!.Address.Equals(fornecedor.Email.Trim(), StringComparison.OrdinalIgnoreCase);
+        var telefone = string.Concat((fornecedor.Telefone ?? "").Where(char.IsDigit));
+        var whatsapp = string.Concat((fornecedor.Whatsapp ?? "").Where(char.IsDigit));
+        return emailValido || telefone.Length >= 10 || whatsapp.Length >= 10;
     }
 
     [HttpPost("{id:guid}/fornecedores")]
@@ -818,6 +951,7 @@ public record AtividadeServicoDto(
 );
 
 public record AdicionarFornecedorServicoRequest(Guid FornecedorId);
+public record EnviarCotacaoServicoRequest(List<Guid>? FornecedoresIds);
 public record AvaliarPropostaRequest(decimal? NotaTecnica, decimal? NotaCondicoes, string? ParecerAvaliacao);
 public record AprovarCotacaoServicoRequest(Guid? FornecedorServicoId, Guid? FornecedorId, string? Justificativa, string? Observacao);
 public record AtualizarStatusOrdemRequest(string NovoStatus, string? Descricao);

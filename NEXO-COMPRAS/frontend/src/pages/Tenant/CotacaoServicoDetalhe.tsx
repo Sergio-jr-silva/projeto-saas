@@ -1,7 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { api } from '../../services/api';
 import { CotacaoServicoDetalhe as CotacaoServicoDetalheType } from '../../types/service';
+import { EnviarCotacaoServicoRequest, EnviarCotacaoServicoResponse } from '../../types/service';
 import {
   Wrench,
   ArrowLeft,
@@ -29,6 +30,11 @@ export const CotacaoServicoDetalhePage: React.FC = () => {
   const [enviando, setEnviando] = useState(false);
   const [copiedToken, setCopiedToken] = useState<string | null>(null);
   const [msgSucesso, setMsgSucesso] = useState<string | null>(null);
+  const [msgErro, setMsgErro] = useState<string | null>(null);
+  const [fornecedoresDisponiveis, setFornecedoresDisponiveis] = useState<any[]>([]);
+  const [fornecedorSelecionado, setFornecedorSelecionado] = useState('');
+  const [resultadoEnvio, setResultadoEnvio] = useState<EnviarCotacaoServicoResponse | null>(null);
+  const envioLock = useRef(false);
 
   const carregarDetalhe = async () => {
     if (!id) return;
@@ -45,19 +51,45 @@ export const CotacaoServicoDetalhePage: React.FC = () => {
 
   useEffect(() => {
     carregarDetalhe();
+    api.get<any>('/fornecedores?size=200').then((res) => setFornecedoresDisponiveis(Array.isArray(res) ? res : (res?.itens || []))).catch(() => setFornecedoresDisponiveis([]));
   }, [id]);
 
+  const vincularFornecedor = async () => {
+    if (!id || !fornecedorSelecionado) return;
+    setMsgErro(null);
+    try {
+      await api.post(`/servicos/${id}/fornecedores`, { fornecedorId: fornecedorSelecionado });
+      setFornecedorSelecionado('');
+      await carregarDetalhe();
+    } catch (err: any) { setMsgErro(err.message || 'Não foi possível vincular o fornecedor.'); }
+  };
+
   const handleEnviar = async () => {
-    if (!id) return;
+    if (!id || envioLock.current) return;
+    setMsgErro(null);
+    setResultadoEnvio(null);
+    if (!cotacao?.titulo?.trim() || !cotacao?.atividades?.length) { setMsgErro('Informe o título e adicione ao menos uma atividade antes de enviar.'); return; }
+    if (!cotacao.dataLimiteResposta || Number.isNaN(Date.parse(cotacao.dataLimiteResposta)) || new Date(cotacao.dataLimiteResposta) <= new Date()) { setMsgErro('Defina um prazo de resposta válido, futuro, antes do envio.'); return; }
+    if (!cotacao?.fornecedores?.length) { setMsgErro('Selecione e vincule ao menos um fornecedor antes do envio.'); return; }
+    const semContato = cotacao.fornecedores.filter((f) => {
+      const emailValido = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email?.trim() || '');
+      const telefoneValido = (f.telefone || '').replace(/\D/g, '').length >= 10;
+      const whatsappValido = (f.whatsapp || '').replace(/\D/g, '').length >= 10;
+      return !emailValido && !telefoneValido && !whatsappValido;
+    });
+    if (semContato.length) setMsgErro(`Contato válido não encontrado para: ${semContato.map((f) => f.razaoSocial).join(', ')}. O resultado abaixo mostrará a validação da API por fornecedor.`);
+    envioLock.current = true;
     setEnviando(true);
     try {
-      await api.post(`/servicos/${id}/enviar`);
-      setMsgSucesso('Cotação enviada com sucesso aos fornecedores!');
-      carregarDetalhe();
-      setTimeout(() => setMsgSucesso(null), 4000);
+      const payload: EnviarCotacaoServicoRequest = { fornecedoresIds: cotacao.fornecedores.map((f) => f.fornecedorId) };
+      const resposta = await api.post<EnviarCotacaoServicoResponse>(`/servicos/${id}/enviar`, payload);
+      setResultadoEnvio(resposta);
+      setMsgSucesso(resposta.mensagem || 'Resultado do preparo de acesso recebido.');
+      await carregarDetalhe();
     } catch (err: any) {
-      alert(err.message || 'Erro ao enviar cotação.');
+      setMsgErro(err.response?.data?.erro || err.message || 'Erro ao enviar cotação.');
     } finally {
+      envioLock.current = false;
       setEnviando(false);
     }
   };
@@ -132,15 +164,15 @@ export const CotacaoServicoDetalhePage: React.FC = () => {
             Imprimir PDF (ProSyst)
           </button>
 
-          {cotacao.status === 'Rascunho' && (
+          {(cotacao.status === 'Rascunho' || cotacao.status === 'AguardandoPropostas') && (
             <button
               onClick={handleEnviar}
-              disabled={enviando || cotacao.fornecedores.length === 0}
+              disabled={enviando}
               className="btn btn-primary"
               style={{ display: 'flex', alignItems: 'center', gap: '6px' }}
             >
               <Send size={16} />
-              {enviando ? 'Enviando...' : 'Enviar para Fornecedores'}
+              {enviando ? 'Enviando solicitação...' : 'Enviar para fornecedor'}
             </button>
           )}
 
@@ -161,6 +193,8 @@ export const CotacaoServicoDetalhePage: React.FC = () => {
           <span>{msgSucesso}</span>
         </div>
       )}
+      {msgErro && <div role="alert" style={{ background:'#fff7ed', border:'1px solid #fdba74', padding:12, borderRadius:8, color:'#9a3412' }}><AlertCircle size={16} style={{ verticalAlign:'middle', marginRight:8 }} />{msgErro}</div>}
+      {resultadoEnvio?.fornecedores && <div className="card" style={{padding:18}}><h3>Resultado por fornecedor</h3><p>{resultadoEnvio.mensagem}</p>{resultadoEnvio.fornecedores.map((r:any) => <div key={r.fornecedorId} style={{padding:'8px 0',borderBottom:'1px solid var(--border)'}}><strong>{r.fornecedor || r.fornecedorId}</strong>: {r.status} {r.motivo && `— ${r.motivo}`} {r.linkAcesso && <span><button className="btn btn-secondary" onClick={() => copiarLink(r.linkAcesso,r.fornecedorId)}>Copiar link do portal</button> <a href={`https://wa.me/?text=${encodeURIComponent(`Acesse a cotação de serviço: ${r.linkAcesso}`)}`} target="_blank" rel="noreferrer">Abrir WhatsApp</a></span>}</div>)}</div>}
 
       {/* METRICAS DA COTAÇÃO */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '16px' }}>
@@ -370,6 +404,7 @@ export const CotacaoServicoDetalhePage: React.FC = () => {
         </div>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+          {cotacao.status === 'Rascunho' && <div style={{display:'flex',gap:8,alignItems:'center',flexWrap:'wrap'}}><select aria-label="Selecionar fornecedor" value={fornecedorSelecionado} onChange={e=>setFornecedorSelecionado(e.target.value)}><option value="">Selecionar fornecedor cadastrado</option>{fornecedoresDisponiveis.filter(f=>!cotacao.fornecedores.some(c=>c.fornecedorId===f.id)).map(f=><option key={f.id} value={f.id}>{f.nomeFantasia || f.razaoSocial} — {f.email || f.telefone || 'sem contato'}</option>)}</select><button className="btn btn-secondary" disabled={!fornecedorSelecionado} onClick={vincularFornecedor}>Vincular fornecedor</button></div>}
           {cotacao.fornecedores.map((f) => {
             const copiado = copiedToken === f.id;
             return (

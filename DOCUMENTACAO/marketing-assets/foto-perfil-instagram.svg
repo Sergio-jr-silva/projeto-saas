@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1080" viewBox="0 0 1080 1080" role="img" font-family="Segoe UI, -apple-system, system-ui, sans-serif">
+<title>Nexo Compras - Foto de Perfil Instagram</title>
+
+    <defs>
+      <radialGradient id="bgGlow" cx="50%" cy="50%" r="65%">
+        <stop offset="0%" stop-color="#1E3A8A" stop-opacity="0.8"/>
+        <stop offset="60%" stop-color="#0F172A" stop-opacity="0.95"/>
+        <stop offset="100%" stop-color="#020617" stop-opacity="1"/>
+      </radialGradient>
+      <linearGradient id="gradBlue" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#60A5FA"/>
+        <stop offset="100%" stop-color="#2563EB"/>
+      </linearGradient>
+      <linearGradient id="gradEmerald" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#34D399"/>
+        <stop offset="100%" stop-color="#10B981"/>
+      </linearGradient>
+      <linearGradient id="ringGrad" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#2563EB"/>
+        <stop offset="50%" stop-color="#10B981"/>
+        <stop offset="100%" stop-color="#3B82F6"/>
+      </linearGradient>
+    </defs>
+    
+<rect width="1080" height="1080" fill="url(#bgGlow)"/>
+<!-- Círculo de Recorte e Guia Safe-Zone Instagram (960px) -->
+<circle cx="540" cy="540" r="490" fill="none" stroke="url(#ringGrad)" stroke-width="8" opacity="0.85"/>
+<circle cx="540" cy="540" r="470" fill="#0B1120" stroke="#1E293B" stroke-width="2"/>
+<!-- Brilho no Centro -->
+<circle cx="540" cy="460" r="280" fill="#2563EB" opacity="0.15" filter="blur(40px)"/>
+<!-- Símbolo Centralizado Grande -->
+<g transform="translate(375,340) scale(1.55)">
+  <!-- Prisma / Conector Esquerdo -->
+  <path d="M0,45 C0,20 18,0 42,0 L70,0 C92,0 110,18 110,40 L110,75 C110,95 92,110 70,110 L45,110 C20,110 0,90 0,65 Z" fill="url(#gradBlue)"/>
+  <!-- Nó Central Conector Branco / Luz -->
+  <path d="M50,45 L105,100 C118,113 138,113 150,100 L175,75 C188,62 188,42 175,28 L140,-5 C128,-18 108,-18 95,-5 Z" fill="url(#gradEmerald)" opacity="0.95"/>
+  <!-- Prisma / Conector Direito com Seta Inteligente -->
+  <path d="M110,105 C110,130 128,150 152,150 L180,150 C202,150 220,132 220,110 L220,75 C220,55 202,40 180,40 L155,40 C130,40 110,60 110,85 Z" fill="url(#gradBlue)"/>
+  <!-- Centro de Sinergia e Decisão (Ponto de Decisão B2B) -->
+  <circle cx="110" cy="75" r="14" fill="#FFFFFF"/>
+</g>
+<!-- Tipografia da Marca com Alto Contraste -->
+<text x="540" y="680" font-size="76" font-weight="800" fill="#FFFFFF" text-anchor="middle" letter-spacing="-1">NEXO</text>
+<text x="540" y="745" font-size="44" font-weight="600" fill="#60A5FA" text-anchor="middle" letter-spacing="4">COMPRAS</text>
+<!-- Badge Comercial -->
+<rect x="410" y="780" width="260" height="40" rx="20" fill="#10B981" fill-opacity="0.2" stroke="#10B981" stroke-width="1.5"/>
+<text x="540" y="806" font-size="18" font-weight="700" fill="#34D399" text-anchor="middle" letter-spacing="2">GESTÃO INTELIGENTE</text>
+
+</svg>

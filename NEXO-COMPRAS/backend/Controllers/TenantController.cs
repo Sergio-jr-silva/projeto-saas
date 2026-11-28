@@ -191,10 +191,11 @@ public class TenantController(NexoDbContext db, ITenantContext tenant, ITenantCo
     }
 
     [HttpGet("branches")]
+    [Authorize(Roles = "PlatformAdmin,AdministradorGeral")]
     public async Task<IActionResult> Branches() => Ok(await db.Filiais.OrderBy(f => f.Nome).ToListAsync());
 
     [HttpPost("branches")]
-    [Authorize(Roles = "TenantAdmin")]
+    [Authorize(Roles = "PlatformAdmin,AdministradorGeral")]
     public async Task<IActionResult> CreateBranch([FromBody] CreateBranchRequest r)
     {
         if (string.IsNullOrWhiteSpace(r.Nome)) return BadRequest(new { erro = "Nome da filial é obrigatório." });

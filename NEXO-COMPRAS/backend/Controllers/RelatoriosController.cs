@@ -151,7 +151,13 @@ public class RelatoriosController : ControllerBase
 
         var cotacoes = await q.OrderByDescending(c => c.DataCriacao).ToListAsync();
 
-        var economiaRealizada = cotacoes.Sum(c => c.EconomiaRealizada);
+        var servicosContratados = await _db.CotacoesServico
+            .Where(c => c.Status == "Contratada")
+            .AsNoTracking()
+            .ToListAsync();
+        var economiaServicos = servicosContratados.Sum(c => c.EconomiaRealizada);
+
+        var economiaRealizada = cotacoes.Sum(c => c.EconomiaRealizada) + economiaServicos;
         var economiaPotencial = cotacoes.Sum(c => c.EconomiaPotencial);
         var totalAprovado = cotacoes.Sum(c => c.TotalAprovado);
         var baseComparativa = totalAprovado + economiaRealizada;
@@ -189,9 +195,11 @@ public class RelatoriosController : ControllerBase
             {
                 economiaRealizada,
                 economiaPotencial,
+                economiaServicosContratados = economiaServicos,
                 totalAprovado,
                 percentualEconomia,
-                totalCotacoesAprovadas = cotacoes.Count
+                totalCotacoesAprovadas = cotacoes.Count,
+                totalServicosContratados = servicosContratados.Count
             },
             detalhes
         });
@@ -1392,5 +1400,83 @@ public class RelatoriosController : ControllerBase
         );
 
         return Content(html, "text/html", System.Text.Encoding.UTF8);
+    }
+
+    /// <summary>
+    /// Indicadores consolidados de gestão: quantidade de cotações, taxa de resposta, tempo médio de conclusão, pedidos realizados, desempenho dos fornecedores, evolução mensal e indicadores de ordens de serviço.
+    /// </summary>
+    [HttpGet("indicadores")]
+    public async Task<IActionResult> IndicadoresConsolidados(
+        [FromQuery] DateTime? dataInicio,
+        [FromQuery] DateTime? dataFim)
+    {
+        var qCot = _db.Cotacoes.AsNoTracking().AsQueryable();
+        var qPed = _db.PedidosCompra.AsNoTracking().AsQueryable();
+        var qServ = _db.CotacoesServico.AsNoTracking().AsQueryable();
+        var qOs = _db.OrdensServico.AsNoTracking().AsQueryable();
+
+        if (dataInicio.HasValue)
+        {
+            qCot = qCot.Where(c => c.DataCriacao >= dataInicio.Value.Date);
+            qPed = qPed.Where(p => p.DataCriacao >= dataInicio.Value.Date);
+            qServ = qServ.Where(c => c.DataCriacao >= dataInicio.Value.Date);
+            qOs = qOs.Where(o => o.DataCriacao >= dataInicio.Value.Date);
+        }
+        if (dataFim.HasValue)
+        {
+            qCot = qCot.Where(c => c.DataCriacao <= dataFim.Value.Date.AddDays(1).AddTicks(-1));
+            qPed = qPed.Where(p => p.DataCriacao <= dataFim.Value.Date.AddDays(1).AddTicks(-1));
+            qServ = qServ.Where(c => c.DataCriacao <= dataFim.Value.Date.AddDays(1).AddTicks(-1));
+            qOs = qOs.Where(o => o.DataCriacao <= dataFim.Value.Date.AddDays(1).AddTicks(-1));
+        }
+
+        var cotacoes = await qCot.Include(c => c.Fornecedores).ThenInclude(f => f.Resposta).ToListAsync();
+        var pedidos = await qPed.ToListAsync();
+        var servicos = await qServ.ToListAsync();
+        var ordens = await qOs.ToListAsync();
+
+        var totalCotacoes = cotacoes.Count;
+        var totalConvites = cotacoes.Sum(c => c.Fornecedores.Count);
+        var totalRespostas = cotacoes.Sum(c => c.Fornecedores.Count(f => f.Resposta is { Status: "Enviada" }));
+        var taxaResposta = totalConvites > 0 ? Math.Round(((decimal)totalRespostas / totalConvites) * 100, 1) : 0m;
+
+        var fechadas = cotacoes.Where(c => c.Status == "Aprovada" && c.DataAtualizacao.HasValue).ToList();
+        var tempoMedioConclusaoDias = fechadas.Count > 0
+            ? Math.Round(fechadas.Average(c => (c.DataAtualizacao!.Value - c.DataCriacao).TotalDays), 1)
+            : 0;
+
+        var totalPedidos = pedidos.Count;
+        var valorTotalPedidos = pedidos.Sum(p => p.ValorTotal);
+
+        var porMes = cotacoes
+            .GroupBy(c => c.DataCriacao.ToString("yyyy-MM"))
+            .Select(g => new { Periodo = g.Key, Cotações = g.Count(), Aprovadas = g.Count(c => c.Status == "Aprovada") })
+            .OrderBy(x => x.Periodo)
+            .ToList();
+
+        var fornecedoresDesempenho = await _db.Fornecedores
+            .Where(f => f.Ativo)
+            .AsNoTracking()
+            .Select(f => new { f.Id, Nome = string.IsNullOrEmpty(f.NomeFantasia) ? f.RazaoSocial : f.NomeFantasia })
+            .ToListAsync();
+
+        return Ok(new
+        {
+            kpis = new
+            {
+                totalCotacoes,
+                totalPedidos,
+                valorTotalPedidos,
+                taxaRespostaFornecedores = taxaResposta,
+                tempoMedioConclusaoDias,
+                totalServicos = servicos.Count,
+                servicosContratados = servicos.Count(c => c.Status == "Contratada"),
+                totalOrdensServico = ordens.Count,
+                ordensConcluidas = ordens.Count(o => o.Status == "Concluida"),
+                totalFornecedoresAtivos = fornecedoresDesempenho.Count
+            },
+            evolucaoMensal = porMes,
+            desempenhoFornecedores = fornecedoresDesempenho
+        });
     }
 }

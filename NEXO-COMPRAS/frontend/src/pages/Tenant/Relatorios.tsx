@@ -358,12 +358,13 @@ export const Relatorios: React.FC = () => {
       {/* CABEÇALHO DA PÁGINA */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '24px', flexWrap: 'wrap', gap: '16px' }}>
         <div>
+          <div style={{fontSize:12,color:'var(--text-muted)',marginBottom:6}}>Nexo Compras › Relatórios › Operacional</div>
           <h1 style={{ fontSize: '24px', fontWeight: 800, color: 'var(--text-main)', margin: '0 0 6px 0', display: 'flex', alignItems: 'center', gap: '10px' }}>
             <FileSpreadsheet size={26} color="var(--blue-primary)" />
-            Relatórios Gerenciais e Indicadores
+            Relatórios Operacionais de Compras
           </h1>
           <p style={{ fontSize: '13.5px', color: 'var(--text-muted)', margin: 0 }}>
-            Visão analítica completa de Ordens de Serviço, Cotações e Pedidos de Compra com dados reais e isolamento multi-tenant.
+            Consulte o histórico detalhado de cotações, pedidos de compra e ordens de serviço por período e status.
           </p>
         </div>
 

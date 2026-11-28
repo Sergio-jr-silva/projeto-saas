@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1080" viewBox="0 0 1080 1080" role="img" font-family="Segoe UI, -apple-system, system-ui, sans-serif">
+<title>Nexo Compras - Template Post Feed Instagram (1080x1080)</title>
+
+    <defs>
+      <linearGradient id="feedBg" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#0B1120"/>
+        <stop offset="100%" stop-color="#0F172A"/>
+      </linearGradient>
+      <linearGradient id="cardGrad" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#1E293B"/>
+        <stop offset="100%" stop-color="#111827"/>
+      </linearGradient>
+      <linearGradient id="accentLine" x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0%" stop-color="#2563EB"/>
+        <stop offset="50%" stop-color="#10B981"/>
+        <stop offset="100%" stop-color="#3B82F6"/>
+      </linearGradient>
+    </defs>
+    
+<rect width="1080" height="1080" fill="url(#feedBg)"/>
+<!-- Borda Superior da Marca -->
+<rect width="1080" height="10" fill="url(#accentLine)"/>
+<!-- Cabeçalho do Post -->
+<g transform="translate(80, 70)">
+  <rect width="190" height="34" rx="17" fill="#2563EB" fill-opacity="0.2" stroke="#3B82F6" stroke-width="1.5"/>
+  <text x="95" y="22" font-size="13" font-weight="700" fill="#60A5FA" text-anchor="middle" letter-spacing="1.5">GESTÃO B2B</text>
+  <text x="920" y="24" font-size="16" font-weight="700" fill="#94A3B8" text-anchor="end">NEXO COMPRAS</text>
+</g>
+<!-- Manchete de Alto Impacto -->
+<text x="80" y="190" font-size="46" font-weight="800" fill="#FFFFFF" line-height="1.2"><tspan x="80" dy="0">Ainda compara preços de</tspan><tspan x="80" dy="58" fill="#38BDF8">fornecedores manualmente?</tspan></text>
+<text x="80" y="325" font-size="22" font-weight="400" fill="#94A3B8">Planilhas perdidas, mensagens sem resposta e decisões sem histórico custam caro à sua empresa.</text>
+<!-- Card Comparativo Visual: Manual vs Automatizado -->
+<g transform="translate(80, 380)">
+  <!-- Lado A: Antes (Processo Manual) -->
+  <rect x="0" y="0" width="445" height="420" rx="18" fill="#1E293B" stroke="#DC2626" stroke-width="1.5" stroke-opacity="0.4"/>
+  <rect x="25" y="25" width="130" height="28" rx="6" fill="#DC2626" fill-opacity="0.2"/>
+  <text x="90" y="44" font-size="13" font-weight="700" fill="#F87171" text-anchor="middle">SEM O NEXO</text>
+  <text x="25" y="95" font-size="24" font-weight="700" fill="#FCA5A5">Processo Manual</text>
+  <text x="25" y="145" font-size="17" fill="#CBD5E1">❌ Cotações dispersas no WhatsApp</text>
+  <text x="25" y="195" font-size="17" fill="#CBD5E1">❌ Horas preenchendo planilhas</text>
+  <text x="25" y="245" font-size="17" fill="#CBD5E1">❌ Sem histórico de negociações</text>
+  <text x="25" y="295" font-size="17" fill="#CBD5E1">❌ Compras urgentes mais caras</text>
+  <text x="25" y="360" font-size="15" font-weight="600" fill="#EF4444">Tempo médio: 3 a 5 dias</text>
+  <!-- Lado B: Depois (Nexo Compras) -->
+  <rect x="475" y="0" width="445" height="420" rx="18" fill="#0B2347" stroke="#10B981" stroke-width="2"/>
+  <rect x="500" y="25" width="140" height="28" rx="6" fill="#10B981" fill-opacity="0.25"/>
+  <text x="570" y="44" font-size="13" font-weight="700" fill="#34D399" text-anchor="middle">COM O NEXO</text>
+  <text x="500" y="95" font-size="24" font-weight="700" fill="#86EFAC">Gestão Inteligente</text>
+  <text x="500" y="145" font-size="17" fill="#FFFFFF">✅ Disparo com 1 clique aos parceiros</text>
+  <text x="500" y="195" font-size="17" fill="#FFFFFF">✅ Mapa comparativo automático</text>
+  <text x="500" y="245" font-size="17" fill="#FFFFFF">✅ Histórico real de economias (saving)</text>
+  <text x="500" y="295" font-size="17" fill="#FFFFFF">✅ Integração direta ao seu ERP</text>
+  <text x="500" y="360" font-size="15" font-weight="700" fill="#10B981">Tempo médio: menos de 2 horas</text>
+</g>
+<!-- Rodapé com CTA Comercial Forte -->
+<g transform="translate(80, 850)">
+  <rect width="920" height="150" rx="20" fill="url(#cardGrad)" stroke="#334155" stroke-width="1.5"/>
+  <text x="40" y="60" font-size="26" font-weight="700" fill="#FFFFFF">Economize até 18% em cada ciclo de compras</text>
+  <text x="40" y="100" font-size="18" fill="#94A3B8">Solicite uma demonstração gratuita e veja na prática com seus dados.</text>
+  <rect x="630" y="45" width="250" height="60" rx="30" fill="#2563EB"/>
+  <text x="755" y="82" font-size="18" font-weight="700" fill="#FFFFFF" text-anchor="middle">LINK NA BIO 📲</text>
+</g>
+<!-- Identificador do Perfil -->
+<text x="540" y="1040" font-size="16" font-weight="600" fill="#64748B" text-anchor="middle">@nexocompras · www.nexocompras.com.br</text>
+
+</svg>

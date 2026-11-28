@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { api } from '../../services/api';
-import { AdminFilialItem } from '../../types';
+import { AdminFilialItem, TenantSummary } from '../../types';
 import { Store, Search, Copy, Check, Building2, Key } from 'lucide-react';
 
 export const AdminFiliais: React.FC = () => {
@@ -8,11 +8,16 @@ export const AdminFiliais: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [busca, setBusca] = useState('');
   const [copiadoToken, setCopiadoToken] = useState<string | null>(null);
+  const [empresas, setEmpresas] = useState<TenantSummary[]>([]);
+  const [form, setForm] = useState({ tenantId: '', nome: '', codigo: '', cnpj: '', cidade: '', uf: '' });
+  const [salvando, setSalvando] = useState(false);
 
   const carregarFiliais = async () => {
     try {
       const res = await api.get<AdminFilialItem[]>('/admin/filiais');
       setFiliais(res);
+      const tenants = await api.get<TenantSummary[]>('/admin/tenants');
+      setEmpresas(tenants);
     } catch (err: any) {
       alert('Erro ao carregar filiais: ' + err.message);
     } finally {
@@ -28,6 +33,18 @@ export const AdminFiliais: React.FC = () => {
     navigator.clipboard.writeText(token);
     setCopiadoToken(token);
     setTimeout(() => setCopiadoToken(null), 2000);
+  };
+
+  const criarFilial = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!form.tenantId) return;
+    setSalvando(true);
+    try {
+      await api.post(`/admin/tenants/${form.tenantId}/filiais`, { nome: form.nome, codigo: form.codigo, cnpj: form.cnpj, cidade: form.cidade, uf: form.uf });
+      setForm({ tenantId: '', nome: '', codigo: '', cnpj: '', cidade: '', uf: '' });
+      await carregarFiliais();
+    } catch (err: any) { alert(err.message || 'Não foi possível cadastrar filial.'); }
+    finally { setSalvando(false); }
   };
 
   const filiaisFiltradas = filiais.filter(
@@ -50,6 +67,16 @@ export const AdminFiliais: React.FC = () => {
       </div>
 
       <div className="card">
+        <form onSubmit={criarFilial} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(180px,1fr))', gap: 10, padding: 16, marginBottom: 18, border: '1px solid var(--border)', borderRadius: 8 }}>
+          <strong style={{ gridColumn: '1 / -1' }}>Cadastrar filial para uma empresa</strong>
+          <select required value={form.tenantId} onChange={e => setForm({ ...form, tenantId: e.target.value })}><option value="">Selecione a empresa</option>{empresas.map(empresa => <option key={empresa.id} value={empresa.id}>{empresa.nomeFantasia || empresa.razaoSocial}</option>)}</select>
+          <input required placeholder="Nome da filial" value={form.nome} onChange={e => setForm({ ...form, nome: e.target.value })} />
+          <input placeholder="Código" value={form.codigo} onChange={e => setForm({ ...form, codigo: e.target.value })} />
+          <input placeholder="CNPJ" value={form.cnpj} onChange={e => setForm({ ...form, cnpj: e.target.value })} />
+          <input placeholder="Cidade" value={form.cidade} onChange={e => setForm({ ...form, cidade: e.target.value })} />
+          <input placeholder="UF" maxLength={2} value={form.uf} onChange={e => setForm({ ...form, uf: e.target.value.toUpperCase() })} />
+          <button className="btn btn-primary" disabled={salvando || !form.tenantId}>{salvando ? 'Salvando…' : 'Cadastrar filial'}</button>
+        </form>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap', gap: '12px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <Store size={18} color="var(--blue-primary)" />

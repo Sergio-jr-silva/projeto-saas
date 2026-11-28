@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1920" viewBox="0 0 1080 1920" role="img" font-family="Segoe UI, -apple-system, system-ui, sans-serif">
+<title>Capa Destaque 07 - Demonstração</title>
+
+    <defs>
+      <linearGradient id="bgGrad" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#0B1120"/>
+        <stop offset="50%" stop-color="#0F172A"/>
+        <stop offset="100%" stop-color="#020617"/>
+      </linearGradient>
+      <linearGradient id="circleGrad" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#1E3A8A"/>
+        <stop offset="100%" stop-color="#0F172A"/>
+      </linearGradient>
+      <linearGradient id="borderGrad" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#3B82F6"/>
+        <stop offset="50%" stop-color="#10B981"/>
+        <stop offset="100%" stop-color="#2563EB"/>
+      </linearGradient>
+    </defs>
+    
+<rect width="1080" height="1920" fill="url(#bgGrad)"/>
+<!-- Guias Decorativas Tech -->
+<circle cx="540" cy="960" r="380" fill="none" stroke="#1E293B" stroke-width="1" stroke-dasharray="8 8" opacity="0.6"/>
+<circle cx="540" cy="960" r="320" fill="none" stroke="#2563EB" stroke-width="1.5" opacity="0.3"/>
+<!-- Círculo Central do Destaque (Visível perfeitamente no corte circular do Instagram) -->
+<circle cx="540" cy="960" r="240" fill="url(#circleGrad)" stroke="url(#borderGrad)" stroke-width="10"/>
+<circle cx="540" cy="960" r="230" fill="none" stroke="#FFFFFF" stroke-width="1.5" opacity="0.2"/>
+<!-- Ícone Específico do Destaque (Centralizado em 540, 960) -->
+<g transform="translate(540, 960)">
+<rect x="-70" y="-55" width="140" height="95" rx="12" fill="#1E293B" stroke="#60A5FA" stroke-width="6"/>
+<line x1="-70" y1="-25" x2="70" y2="-25" stroke="#334155" stroke-width="3"/>
+<circle cx="-52" cy="-40" r="4" fill="#EF4444"/>
+<circle cx="-40" cy="-40" r="4" fill="#F59E0B"/>
+<circle cx="-28" cy="-40" r="4" fill="#10B981"/>
+<path d="M-8,-5 L18,10 L-8,25 Z" fill="#10B981"/>
+<path d="M-30,40 L30,40 M0,40 L0,58 M-20,58 L20,58" stroke="#64748B" stroke-width="6" stroke-linecap="round"/>
+</g>
+<!-- Identificação e Rótulo Abaixo do Círculo -->
+<text x="540" y="1270" font-size="38" font-weight="800" fill="#FFFFFF" text-anchor="middle" letter-spacing="1">DEMONSTRAÇÃO</text>
+<text x="540" y="1320" font-size="22" font-weight="500" fill="#94A3B8" text-anchor="middle" letter-spacing="0.5">Telas do sistema em ação</text>
+<!-- Marca Destaque Rodapé -->
+<text x="540" y="1800" font-size="20" font-weight="700" fill="#64748B" text-anchor="middle" letter-spacing="3">NEXO COMPRAS · GESTÃO INTELIGENTE</text>
+
+</svg>

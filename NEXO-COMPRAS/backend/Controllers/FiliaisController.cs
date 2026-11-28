@@ -11,7 +11,7 @@ namespace Nexo.Api.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
-[Authorize(Roles = "TenantAdmin,Buyer,PlatformAdmin")]
+[Authorize(Roles = "PlatformAdmin,AdministradorGeral")]
 public class FiliaisController(IFilialService filialService, NexoDbContext db, ITenantContext tenant) : ControllerBase
 {
     private Guid ObterTenantId()

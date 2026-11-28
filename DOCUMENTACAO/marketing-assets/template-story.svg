@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1920" viewBox="0 0 1080 1920" role="img" font-family="Segoe UI, -apple-system, system-ui, sans-serif">
+<title>Nexo Compras - Template Story Instagram (1080x1920)</title>
+
+    <defs>
+      <linearGradient id="storyBg" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#020617"/>
+        <stop offset="35%" stop-color="#0F172A"/>
+        <stop offset="100%" stop-color="#0B1120"/>
+      </linearGradient>
+      <linearGradient id="pollBox" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#1E293B"/>
+        <stop offset="100%" stop-color="#0F172A"/>
+      </linearGradient>
+      <linearGradient id="btnCta" x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0%" stop-color="#2563EB"/>
+        <stop offset="100%" stop-color="#10B981"/>
+      </linearGradient>
+    </defs>
+    
+<rect width="1080" height="1920" fill="url(#storyBg)"/>
+<!-- Safe Zone Superior (150px livres) -->
+<g transform="translate(80, 190)">
+  <rect width="160" height="34" rx="17" fill="#2563EB" fill-opacity="0.25" stroke="#3B82F6" stroke-width="1.5"/>
+  <text x="80" y="23" font-size="14" font-weight="700" fill="#60A5FA" text-anchor="middle">PERGUNTA RÁPIDA</text>
+</g>
+<!-- Título Provocador do Story -->
+<g transform="translate(80, 270)">
+  <text x="0" y="50" font-size="52" font-weight="800" fill="#FFFFFF" line-height="1.2"><tspan x="0" dy="0">Quanto tempo sua</tspan><tspan x="0" dy="68" fill="#38BDF8">equipe perde</tspan><tspan x="0" dy="68">cotando em planilhas?</tspan>  </text>
+</g>
+<!-- Card Interativo / Simulação de Enquete -->
+<g transform="translate(80, 560)">
+  <rect width="920" height="420" rx="24" fill="url(#pollBox)" stroke="#334155" stroke-width="2"/>
+  <text x="460" y="70" font-size="28" font-weight="700" fill="#FFFFFF" text-anchor="middle">Como funciona suas compras hoje?</text>
+  <!-- Opção A -->
+  <rect x="60" y="120" width="800" height="100" rx="16" fill="#1E293B" stroke="#475569" stroke-width="1.5"/>
+  <text x="100" y="180" font-size="24" font-weight="600" fill="#F87171">A) 100% manual (e-mail e WhatsApp)</text>
+  <text x="810" y="180" font-size="24" font-weight="700" fill="#94A3B8" text-anchor="end">78%</text>
+  <!-- Opção B -->
+  <rect x="60" y="250" width="800" height="100" rx="16" fill="#0E2F44" stroke="#10B981" stroke-width="2"/>
+  <text x="100" y="310" font-size="24" font-weight="600" fill="#34D399">B) Automatizado com o Nexo Compras</text>
+  <text x="810" y="310" font-size="24" font-weight="700" fill="#10B981" text-anchor="end">22%</text>
+</g>
+<!-- Destaque Central de Impacto -->
+<g transform="translate(80, 1040)">
+  <rect width="920" height="340" rx="24" fill="#0F172A" stroke="#2563EB" stroke-width="1.5"/>
+  <circle cx="100" cy="90" r="40" fill="#2563EB" fill-opacity="0.2"/>
+  <text x="100" y="102" font-size="36" text-anchor="middle">💡</text>
+  <text x="170" y="80" font-size="28" font-weight="700" fill="#FFFFFF">Com o Nexo Compras você:</text>
+  <text x="170" y="115" font-size="20" fill="#60A5FA">Dispara cotações padronizadas para até 50 fornecedores ao mesmo tempo.</text>
+  <line x1="60" y1="160" x2="860" y2="160" stroke="#1E293B" stroke-width="1.5"/>
+  <text x="60" y="210" font-size="20" fill="#CBD5E1">📊 Mapa comparativo montado automaticamente</text>
+  <text x="60" y="250" font-size="20" fill="#CBD5E1">💰 Identificação do menor preço e menor prazo</text>
+  <text x="60" y="290" font-size="20" fill="#CBD5E1">🔗 Ordem de compra gerada e integrada ao ERP</text>
+</g>
+<!-- Área de Conversão / Sticker de Link do Instagram -->
+<g transform="translate(80, 1450)">
+  <rect width="920" height="150" rx="30" fill="url(#btnCta)"/>
+  <text x="460" y="88" font-size="30" font-weight="800" fill="#FFFFFF" text-anchor="middle" letter-spacing="1">QUERO TESTAR NA MINHA EMPRESA 👆</text>
+</g>
+<!-- Safe Zone Inferior (250px livres) -->
+<g transform="translate(540, 1720)">
+  <text x="0" y="0" font-size="22" font-weight="700" fill="#94A3B8" text-anchor="middle">Toque no link ou envie uma mensagem no Direct</text>
+  <text x="0" y="32" font-size="18" font-weight="500" fill="#64748B" text-anchor="middle">@nexocompras</text>
+</g>
+
+</svg>

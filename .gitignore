@@ -48,3 +48,15 @@ desktop.ini
 scratch/
 .system_generated/
 
+# Dados locais e segredos do assistente (nao versionar)
+data/
+secret.key
+*.key
+mpc.json
+
+# Auxiliares de QA com binarios compilados e credenciais de teste
+NEXO_COMPRAS_QA/BACKEND/
+NEXO_COMPRAS_QA/SINc/
+NEXO_COMPRAS_QA/FRONTEND/dist/
+NEXO_COMPRAS_QA/DOCUMENTACAO/CREDENCIAIS_TESTE.txt
+

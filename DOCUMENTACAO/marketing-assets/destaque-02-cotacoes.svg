@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1920" viewBox="0 0 1080 1920" role="img" font-family="Segoe UI, -apple-system, system-ui, sans-serif">
+<title>Capa Destaque 02 - Cotações</title>
+
+    <defs>
+      <linearGradient id="bgGrad" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#0B1120"/>
+        <stop offset="50%" stop-color="#0F172A"/>
+        <stop offset="100%" stop-color="#020617"/>
+      </linearGradient>
+      <linearGradient id="circleGrad" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#1E3A8A"/>
+        <stop offset="100%" stop-color="#0F172A"/>
+      </linearGradient>
+      <linearGradient id="borderGrad" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#3B82F6"/>
+        <stop offset="50%" stop-color="#10B981"/>
+        <stop offset="100%" stop-color="#2563EB"/>
+      </linearGradient>
+    </defs>
+    
+<rect width="1080" height="1920" fill="url(#bgGrad)"/>
+<!-- Guias Decorativas Tech -->
+<circle cx="540" cy="960" r="380" fill="none" stroke="#1E293B" stroke-width="1" stroke-dasharray="8 8" opacity="0.6"/>
+<circle cx="540" cy="960" r="320" fill="none" stroke="#2563EB" stroke-width="1.5" opacity="0.3"/>
+<!-- Círculo Central do Destaque (Visível perfeitamente no corte circular do Instagram) -->
+<circle cx="540" cy="960" r="240" fill="url(#circleGrad)" stroke="url(#borderGrad)" stroke-width="10"/>
+<circle cx="540" cy="960" r="230" fill="none" stroke="#FFFFFF" stroke-width="1.5" opacity="0.2"/>
+<!-- Ícone Específico do Destaque (Centralizado em 540, 960) -->
+<g transform="translate(540, 960)">
+<path d="M-60,-50 L60,-50 M0,-70 L0,50 M-60,70 L60,70" stroke="#FFFFFF" stroke-width="8" stroke-linecap="round"/>
+<path d="M-60,-50 L-90,10 L-30,10 Z" fill="#34D399"/>
+<path d="M60,-50 L30,0 L90,0 Z" fill="#60A5FA"/>
+<text x="-60" y="0" font-size="18" font-weight="800" fill="#0B1120" text-anchor="middle">$</text>
+<text x="60" y="-10" font-size="18" font-weight="800" fill="#0B1120" text-anchor="middle">$$</text>
+</g>
+<!-- Identificação e Rótulo Abaixo do Círculo -->
+<text x="540" y="1270" font-size="38" font-weight="800" fill="#FFFFFF" text-anchor="middle" letter-spacing="1">COTAÇÕES</text>
+<text x="540" y="1320" font-size="22" font-weight="500" fill="#94A3B8" text-anchor="middle" letter-spacing="0.5">Comparativo inteligente de preços</text>
+<!-- Marca Destaque Rodapé -->
+<text x="540" y="1800" font-size="20" font-weight="700" fill="#64748B" text-anchor="middle" letter-spacing="3">NEXO COMPRAS · GESTÃO INTELIGENTE</text>
+
+</svg>

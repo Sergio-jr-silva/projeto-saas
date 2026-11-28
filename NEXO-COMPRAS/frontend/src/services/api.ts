@@ -39,7 +39,7 @@ export const RESERVED_ROUTES = new Set([
   'cotacao', 'portal-servico', 'dashboard', 'produtos', 'fornecedores',
   'cotacoes', 'servicos', 'pedidos', 'relatorios', 'configuracoes',
   'usuarios', 'filiais', 'assinatura', 'integracao', 'sincronizacao',
-  'historico', 'comparacao', 'economia', 'analise-fornecedores',
+  'historico', 'comparacao', 'economia', 'economias', 'indicadores', 'analise-fornecedores',
   'health', 'static', 'assets'
 ]);
 

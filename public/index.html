@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pedidos de Compra</title>
+<link rel="icon" href="favicon.svg">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="brand"><div class="logo">🛒</div><div>Pedidos de<br>Compra</div></div>
+    <nav class="nav" id="nav">
+      <a href="#/dashboard" data-r="dashboard">📊 Dashboard</a>
+      <a href="#/alertas" data-r="alertas">⚠️ Alertas de estoque <span class="badge" id="b-alert" hidden></span></a>
+      <a href="#/novo" data-r="novo">📝 Novo pedido</a>
+      <a href="#/cotacoes" data-r="cotacoes">📦 Pedidos e cotações <span class="badge" id="b-cot" hidden style="background:var(--yellow)"></span></a>
+      <a href="#/fornecedores" data-r="fornecedores">🏭 Fornecedores</a>
+      <a href="#/produtos" data-r="produtos">🏷️ Produtos</a>
+      <a href="#/config" data-r="config">⚙️ Configurações</a>
+    </nav>
+    <div class="side-foot" id="sync-foot"></div>
+  </aside>
+  <main class="main" id="view"></main>
+</div>
+<script src="calc.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
+

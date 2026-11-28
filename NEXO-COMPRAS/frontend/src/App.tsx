@@ -29,9 +29,10 @@ import { ComparacaoServicoPage } from './pages/Tenant/ComparacaoServico';
 import { OrdensServicoLista } from './pages/Tenant/OrdensServicoLista';
 import { Pedidos } from './pages/Tenant/Pedidos';
 import { Historico } from './pages/Tenant/Historico';
-import { Filiais } from './pages/Tenant/Filiais';
 import { Assinatura } from './pages/Tenant/Assinatura';
 import { Relatorios } from './pages/Tenant/Relatorios';
+import { Economias } from './pages/Tenant/Economias';
+import { Indicadores } from './pages/Tenant/Indicadores';
 import { Configuracoes } from './pages/Tenant/Configuracoes';
 
 const ProtectedRoute: React.FC<{ children: React.ReactNode; adminOnly?: boolean }> = ({
@@ -124,7 +125,6 @@ export const AppRoutes: React.FC = () => {
 
         {/* Módulo Tenant (Rotas Diretas) */}
         <Route path="dashboard" element={<TenantDashboard />} />
-        <Route path="filiais" element={<Filiais />} />
         <Route path="produtos" element={<Produtos />} />
         <Route path="fornecedores" element={<Fornecedores />} />
         <Route path="integracao" element={<Integracao />} />
@@ -145,8 +145,10 @@ export const AppRoutes: React.FC = () => {
         <Route path="pedidos" element={<Pedidos />} />
         <Route path="historico" element={<Historico />} />
         <Route path="relatorios" element={<Relatorios />} />
-        <Route path="economia" element={<Relatorios />} />
-        <Route path="analise-fornecedores" element={<Relatorios />} />
+        <Route path="economias" element={<Economias />} />
+        <Route path="economia" element={<Economias />} />
+        <Route path="indicadores" element={<Indicadores />} />
+        <Route path="analise-fornecedores" element={<Indicadores />} />
 
         {/* Módulo Exclusivo Super Admin SaaS (/admin) */}
         <Route
@@ -226,7 +228,6 @@ export const AppRoutes: React.FC = () => {
       >
         <Route index element={<SlugRootRedirect />} />
         <Route path="dashboard" element={<TenantDashboard />} />
-        <Route path="filiais" element={<Filiais />} />
         <Route path="produtos" element={<Produtos />} />
         <Route path="fornecedores" element={<Fornecedores />} />
         <Route path="integracao" element={<Integracao />} />
@@ -247,8 +248,10 @@ export const AppRoutes: React.FC = () => {
         <Route path="pedidos" element={<Pedidos />} />
         <Route path="historico" element={<Historico />} />
         <Route path="relatorios" element={<Relatorios />} />
-        <Route path="economia" element={<Relatorios />} />
-        <Route path="analise-fornecedores" element={<Relatorios />} />
+        <Route path="economias" element={<Economias />} />
+        <Route path="economia" element={<Economias />} />
+        <Route path="indicadores" element={<Indicadores />} />
+        <Route path="analise-fornecedores" element={<Indicadores />} />
       </Route>
 
       <Route path="*" element={<RootRedirect />} />

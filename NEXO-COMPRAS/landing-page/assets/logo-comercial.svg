@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1080" viewBox="0 0 1080 1080" role="img" font-family="Segoe UI, -apple-system, system-ui, sans-serif">
+<title>Nexo Compras - Logotipo Comercial Oficial</title>
+
+    <defs>
+      <linearGradient id="gradBlue" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#3B82F6"/>
+        <stop offset="100%" stop-color="#1D4ED8"/>
+      </linearGradient>
+      <linearGradient id="gradEmerald" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#34D399"/>
+        <stop offset="100%" stop-color="#059669"/>
+      </linearGradient>
+    </defs>
+    
+<rect width="1080" height="1080" rx="72" fill="#0B1120"/>
+<!-- Grade Sutil de Fundo High-Tech -->
+<path d="M0,135 H1080 M0,270 H1080 M0,405 H1080 M0,540 H1080 M0,675 H1080 M0,810 H1080 M0,945 H1080 M135,0 V1080 M270,0 V1080 M405,0 V1080 M540,0 V1080 M675,0 V1080 M810,0 V1080 M945,0 V1080" stroke="#1E293B" stroke-width="1" opacity="0.3"/>
+<!-- Símbolo --><g transform="translate(330,230) scale(1.9)">
+  <!-- Prisma / Conector Esquerdo -->
+  <path d="M0,45 C0,20 18,0 42,0 L70,0 C92,0 110,18 110,40 L110,75 C110,95 92,110 70,110 L45,110 C20,110 0,90 0,65 Z" fill="url(#gradBlue)"/>
+  <!-- Nó Central Conector Branco / Luz -->
+  <path d="M50,45 L105,100 C118,113 138,113 150,100 L175,75 C188,62 188,42 175,28 L140,-5 C128,-18 108,-18 95,-5 Z" fill="url(#gradEmerald)" opacity="0.95"/>
+  <!-- Prisma / Conector Direito com Seta Inteligente -->
+  <path d="M110,105 C110,130 128,150 152,150 L180,150 C202,150 220,132 220,110 L220,75 C220,55 202,40 180,40 L155,40 C130,40 110,60 110,85 Z" fill="url(#gradBlue)"/>
+  <!-- Centro de Sinergia e Decisão (Ponto de Decisão B2B) -->
+  <circle cx="110" cy="75" r="14" fill="#FFFFFF"/>
+</g>
+<!-- Tipografia Nexo Compras -->
+<text x="540" y="670" font-size="122" font-weight="800" fill="#FFFFFF" text-anchor="middle" letter-spacing="-2">NEXO</text>
+<text x="540" y="780" font-size="88" font-weight="300" fill="#60A5FA" text-anchor="middle" letter-spacing="2">COMPRAS</text>
+<!-- Tagline Posicionamento B2B -->
+<rect x="275" y="840" width="530" height="56" rx="28" fill="#10B981" fill-opacity="0.2" stroke="#10B981" stroke-width="1.5"/>
+<text x="540" y="876" font-size="23" font-weight="700" fill="#34D399" text-anchor="middle" letter-spacing="2">GESTÃO INTELIGENTE</text>
+<text x="540" y="950" font-size="18" font-weight="500" fill="#94A3B8" text-anchor="middle" letter-spacing="1">AUTOMAÇÃO B2B DE COMPRAS</text>
+
+</svg>

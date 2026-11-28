@@ -776,6 +776,112 @@ public class AdminController(NexoDbContext db, IAuditService audit, DatabaseRese
         });
     }
 
+    [HttpPut("filiais/{id:guid}")]
+    [HttpPatch("filiais/{id:guid}")]
+    public async Task<IActionResult> AtualizarFilial(Guid id, [FromBody] UpdateAdminFilialRequest r)
+    {
+        var filial = await db.Filiais
+            .IgnoreQueryFilters()
+            .FirstOrDefaultAsync(f => f.Id == id);
+
+        if (filial == null)
+            return NotFound(new { erro = "Filial não encontrada." });
+
+        if (r.TenantId.HasValue && r.TenantId.Value != filial.TenantId)
+        {
+            var novoTenantExiste = await db.Tenants
+                .IgnoreQueryFilters()
+                .AnyAsync(t => t.Id == r.TenantId.Value);
+
+            if (!novoTenantExiste)
+                return BadRequest(new { erro = "A empresa informada para a filial não existe." });
+        }
+
+        if (r.Cnpj != null)
+        {
+            var cnpj = CnpjValidator.Clean(r.Cnpj);
+            if (!string.IsNullOrWhiteSpace(cnpj) && !CnpjValidator.IsValid(cnpj))
+                return BadRequest(new { erro = "CNPJ da filial inválido. O documento deve possuir exatamente 14 dígitos e dígitos verificadores válidos." });
+        }
+
+        if (r.Uf != null && r.Uf.Trim().Length > 2)
+            return BadRequest(new { erro = "A UF da filial deve possuir no máximo 2 caracteres." });
+
+        if (r.Codigo != null && string.IsNullOrWhiteSpace(r.Codigo))
+            return BadRequest(new { erro = "O código da filial não pode ser vazio." });
+
+        if (r.Nome != null && string.IsNullOrWhiteSpace(r.Nome))
+            return BadRequest(new { erro = "O nome da filial não pode ser vazio." });
+
+        var anterior = new
+        {
+            filial.TenantId,
+            filial.Codigo,
+            filial.Nome,
+            filial.Cnpj,
+            filial.Endereco,
+            filial.Cidade,
+            filial.Uf,
+            filial.Telefone,
+            filial.Email,
+            filial.Responsavel,
+            filial.Ativa
+        };
+
+        if (r.TenantId.HasValue) filial.TenantId = r.TenantId.Value;
+        if (r.Codigo != null) filial.Codigo = r.Codigo.Trim().ToUpperInvariant();
+        if (r.Nome != null) filial.Nome = r.Nome.Trim();
+        if (r.Cnpj != null) filial.Cnpj = CnpjValidator.Clean(r.Cnpj);
+        if (r.Endereco != null) filial.Endereco = r.Endereco.Trim();
+        if (r.Cidade != null) filial.Cidade = r.Cidade.Trim();
+        if (r.Uf != null) filial.Uf = r.Uf.Trim().ToUpperInvariant();
+        if (r.Telefone != null) filial.Telefone = r.Telefone.Trim();
+        if (r.Email != null) filial.Email = r.Email.Trim().ToLowerInvariant();
+        if (r.Responsavel != null) filial.Responsavel = r.Responsavel.Trim();
+        if (r.Ativa.HasValue) filial.Ativa = r.Ativa.Value;
+        filial.DataAtualizacao = DateTime.UtcNow;
+
+        audit.Add("FilialAtualizadaAdmin", "Filial", filial.Id.ToString(), new
+        {
+            anterior,
+            atual = new
+            {
+                filial.TenantId,
+                filial.Codigo,
+                filial.Nome,
+                filial.Cnpj,
+                filial.Endereco,
+                filial.Cidade,
+                filial.Uf,
+                filial.Telefone,
+                filial.Email,
+                filial.Responsavel,
+                filial.Ativa
+            },
+            Motivo = r.Motivo
+        }, filial.TenantId);
+
+        await db.SaveChangesAsync();
+
+        return Ok(new
+        {
+            filial.Id,
+            filial.TenantId,
+            filial.Nome,
+            filial.Codigo,
+            filial.Cnpj,
+            filial.Endereco,
+            filial.Cidade,
+            filial.Uf,
+            filial.Telefone,
+            filial.Email,
+            filial.Responsavel,
+            filial.Ativa,
+            filial.Token,
+            filial.TokenRevogado
+        });
+    }
+
     // =========================================================================
     // SEÃ‡ÃƒO E: UsuÃ¡rios e Acessos de Clientes
     // =========================================================================
