@@ -6,6 +6,7 @@ import {
   RespostaItem,
   Anexo
 } from '../../types';
+import { resolveApiBaseUrl } from '../../services/api';
 import {
   Lock,
   ShieldCheck,
@@ -60,6 +61,16 @@ export const PortalCotacaoPage: React.FC = () => {
   const [msgSucesso, setMsgSucesso] = useState('');
   const [errosValidacao, setErrosValidacao] = useState<string[]>([]);
 
+  const lerJsonSeguro = async (res: Response) => {
+    const texto = await res.text();
+    try {
+      return texto ? JSON.parse(texto) : {};
+    } catch {
+      const detalhe = res.status ? ` (HTTP ${res.status})` : '';
+      throw new Error(`Resposta inválida do servidor${detalhe}. Verifique sua conexão e tente novamente.`);
+    }
+  };
+
   // Formatação do Código de 12 dígitos (XXXX-XXXX-XXXX)
   const formatarCodigo = (val: string) => {
     const raw = val.replace(/[^a-zA-Z0-9]/g, '').toUpperCase().slice(0, 12);
@@ -80,13 +91,13 @@ export const PortalCotacaoPage: React.FC = () => {
     setErroAuth('');
     setAutenticando(true);
     try {
-      const res = await fetch(`/api/portal/cotacao/${token}/acessar`, {
+      const res = await fetch(`${resolveApiBaseUrl()}/portal/cotacao/${token}/acessar`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ codigo: codigoInput.replace(/-/g, '') }),
       });
 
-      const data = await res.json();
+      const data = await lerJsonSeguro(res);
       if (!res.ok) {
         throw new Error(data.erro || 'Código de acesso incorreto ou expirado.');
       }
@@ -104,7 +115,7 @@ export const PortalCotacaoPage: React.FC = () => {
     if (!sessionToken) return;
     setLoading(true);
     try {
-      const res = await fetch('/api/portal/cotacao', {
+      const res = await fetch(`${resolveApiBaseUrl()}/portal/cotacao`, {
         headers: { Authorization: `Bearer ${sessionToken}` },
       });
 
@@ -114,7 +125,10 @@ export const PortalCotacaoPage: React.FC = () => {
         return;
       }
 
-      const data: PortalCotacao = await res.json();
+      const data: PortalCotacao = await lerJsonSeguro(res);
+      if (!res.ok) {
+        throw new Error((data as any).erro || `Erro ao carregar a cotação (HTTP ${res.status}).`);
+      }
       setCotacao(data);
       setAnexos(data.anexos || []);
 
@@ -195,7 +209,8 @@ export const PortalCotacaoPage: React.FC = () => {
         itens: Object.values(itensProposta),
       };
 
-      const url = final ? '/api/portal/cotacao/resposta/enviar' : '/api/portal/cotacao/resposta';
+      const base = resolveApiBaseUrl();
+      const url = final ? `${base}/portal/cotacao/resposta/enviar` : `${base}/portal/cotacao/resposta`;
       const method = final ? 'POST' : 'PUT';
 
       const res = await fetch(url, {
@@ -207,7 +222,7 @@ export const PortalCotacaoPage: React.FC = () => {
         body: JSON.stringify(payload),
       });
 
-      const data = await res.json();
+      const data = await lerJsonSeguro(res);
       if (!res.ok) {
         if (data.erros) setErrosValidacao(data.erros);
         throw new Error(data.erro || 'Erro ao processar proposta.');
@@ -230,12 +245,12 @@ export const PortalCotacaoPage: React.FC = () => {
 
     setUploading(true);
     try {
-      const res = await fetch('/api/portal/cotacao/anexos', {
+      const res = await fetch(`${resolveApiBaseUrl()}/portal/cotacao/anexos`, {
         method: 'POST',
         headers: { Authorization: `Bearer ${sessionToken}` },
         body: formData,
       });
-      const data = await res.json();
+      const data = await lerJsonSeguro(res);
       if (!res.ok) throw new Error(data.erro || 'Falha no upload do anexo.');
       setAnexos((prev) => [...prev, data]);
     } catch (err: any) {
