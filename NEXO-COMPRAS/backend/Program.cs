@@ -79,6 +79,15 @@ builder.Services.AddRateLimiter(options =>
                 Window = TimeSpan.FromMinutes(1),
                 QueueLimit = 0
             }));
+    options.AddPolicy("leads", httpContext =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 5,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0
+            }));
     options.AddPolicy("portal-acesso", httpContext =>
         RateLimitPartition.GetFixedWindowLimiter(
             httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
@@ -144,6 +153,14 @@ var allowedOriginsEnv = Environment.GetEnvironmentVariable("CORS_ALLOWED_ORIGINS
 var isProd = builder.Environment.IsProduction();
 builder.Services.AddCors(options =>
 {
+    var leadOrigins = Environment.GetEnvironmentVariable("LEADS_ALLOWED_ORIGINS")?
+        .Split(new[] { ',', ';' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) ?? Array.Empty<string>();
+    options.AddPolicy("landing-leads", policy =>
+    {
+        if (leadOrigins.Length > 0)
+            policy.WithOrigins(leadOrigins).WithMethods("POST").AllowAnyHeader();
+    });
+
     options.AddDefaultPolicy(policy =>
     {
         if (!string.IsNullOrWhiteSpace(allowedOriginsEnv))

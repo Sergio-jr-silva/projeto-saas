@@ -189,7 +189,7 @@ export const CotacaoServicoDetalhePage: React.FC = () => {
           </div>
         </div>
 
-        <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
+        <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' }}>
           <button
             onClick={abrirPdf}
             className="btn btn-secondary"
@@ -296,7 +296,7 @@ export const CotacaoServicoDetalhePage: React.FC = () => {
       </div>
 
       {/* DETALHES DO ESCOPO & LOCAL */}
-      <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '20px' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))', gap: '20px' }}>
         <div className="card" style={{ padding: '24px' }}>
           <h3 style={{ fontSize: '16px', fontWeight: 700, margin: '0 0 16px 0', display: 'flex', alignItems: 'center', gap: '8px' }}>
             <FileText size={18} color="var(--blue-primary)" />
@@ -321,7 +321,7 @@ export const CotacaoServicoDetalhePage: React.FC = () => {
             </div>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', paddingTop: '12px', borderTop: '1px solid var(--border)' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: '16px', paddingTop: '12px', borderTop: '1px solid var(--border)' }}>
             <div>
               <div style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-muted)' }}>OBJETIVO:</div>
               <div style={{ fontSize: '13.5px', fontWeight: 600, color: 'var(--text-main)', marginTop: '2px' }}>
@@ -402,54 +402,50 @@ export const CotacaoServicoDetalhePage: React.FC = () => {
           </h3>
         </div>
 
-        <table className="table" style={{ width: '100%', borderCollapse: 'collapse' }}>
-          <thead>
-            <tr style={{ background: '#f8fafc', borderBottom: '1px solid var(--border)' }}>
-              <th style={{ padding: '10px 16px', textAlign: 'left', fontSize: '11.5px', fontWeight: 700, color: 'var(--text-muted)', width: '60px' }}>#</th>
-              <th style={{ padding: '10px 16px', textAlign: 'left', fontSize: '11.5px', fontWeight: 700, color: 'var(--text-muted)' }}>ETAPA / ATIVIDADE</th>
-              <th style={{ padding: '10px 16px', textAlign: 'center', fontSize: '11.5px', fontWeight: 700, color: 'var(--text-muted)', width: '90px' }}>UNIDADE</th>
-              <th style={{ padding: '10px 16px', textAlign: 'right', fontSize: '11.5px', fontWeight: 700, color: 'var(--text-muted)', width: '90px' }}>QTD</th>
-              <th style={{ padding: '10px 16px', textAlign: 'right', fontSize: '11.5px', fontWeight: 700, color: 'var(--text-muted)', width: '130px' }}>VALOR ESTIMADO</th>
-              <th style={{ padding: '10px 16px', textAlign: 'right', fontSize: '11.5px', fontWeight: 700, color: 'var(--text-muted)', width: '130px' }}>SUBTOTAL</th>
-            </tr>
-          </thead>
-          <tbody>
-            {cotacao.atividades.map((at) => (
-              <tr key={at.id} style={{ borderBottom: '1px solid var(--border)' }}>
-                <td style={{ padding: '12px 16px', fontWeight: 700, color: 'var(--text-muted)' }}>
-                  {at.ordem}
-                </td>
-                <td style={{ padding: '12px 16px' }}>
-                  <div style={{ fontWeight: 700, fontSize: '13.5px', color: 'var(--text-main)' }}>
-                    {at.etapa ? `[${at.etapa}] ` : ''}{at.nome}
-                  </div>
-                  {at.descricao && (
-                    <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '2px' }}>
-                      {at.descricao}
-                    </div>
-                  )}
-                  {at.requisitosTecnicos && (
-                    <div style={{ fontSize: '11px', color: '#0284c7', marginTop: '2px' }}>
-                      Requisitos: {at.requisitosTecnicos}
-                    </div>
-                  )}
-                </td>
-                <td style={{ padding: '12px 16px', textAlign: 'center', fontSize: '13px' }}>
-                  <span className="badge badge-gray">{at.unidadeMedicao}</span>
-                </td>
-                <td style={{ padding: '12px 16px', textAlign: 'right', fontSize: '13px', fontWeight: 600 }}>
-                  {at.quantidade}
-                </td>
-                <td style={{ padding: '12px 16px', textAlign: 'right', fontSize: '13px' }}>
-                  R$ {(at.valorEstimadoUnitario || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
-                </td>
-                <td style={{ padding: '12px 16px', textAlign: 'right', fontSize: '13.5px', fontWeight: 700, color: 'var(--blue-primary)' }}>
-                  R$ {(at.subtotal || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
-                </td>
+        <div className="table-container desktop-table-view">
+          <table className="table" style={{ width: '100%', borderCollapse: 'collapse' }}>
+            <thead>
+              <tr style={{ background: '#f8fafc', borderBottom: '1px solid var(--border)' }}>
+                <th style={{ padding: '10px 16px', textAlign: 'left', fontSize: '11.5px', fontWeight: 700, color: 'var(--text-muted)', width: '60px' }}>#</th>
+                <th style={{ padding: '10px 16px', textAlign: 'left', fontSize: '11.5px', fontWeight: 700, color: 'var(--text-muted)' }}>ETAPA / ATIVIDADE</th>
+                <th style={{ padding: '10px 16px', textAlign: 'center', fontSize: '11.5px', fontWeight: 700, color: 'var(--text-muted)', width: '90px' }}>UNIDADE</th>
+                <th style={{ padding: '10px 16px', textAlign: 'right', fontSize: '11.5px', fontWeight: 700, color: 'var(--text-muted)', width: '90px' }}>QTD</th>
+                <th style={{ padding: '10px 16px', textAlign: 'right', fontSize: '11.5px', fontWeight: 700, color: 'var(--text-muted)', width: '130px' }}>VALOR ESTIMADO</th>
+                <th style={{ padding: '10px 16px', textAlign: 'right', fontSize: '11.5px', fontWeight: 700, color: 'var(--text-muted)', width: '130px' }}>SUBTOTAL</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {cotacao.atividades.map((at) => (
+                <tr key={at.id} style={{ borderBottom: '1px solid var(--border)' }}>
+                  <td style={{ padding: '12px 16px', fontWeight: 700, color: 'var(--text-muted)' }}>{at.ordem}</td>
+                  <td style={{ padding: '12px 16px' }}>
+                    <div style={{ fontWeight: 700, fontSize: '13.5px', color: 'var(--text-main)' }}>{at.etapa ? `[${at.etapa}] ` : ''}{at.nome}</div>
+                    {at.descricao && <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '2px' }}>{at.descricao}</div>}
+                    {at.requisitosTecnicos && <div style={{ fontSize: '11px', color: '#0284c7', marginTop: '2px' }}>Requisitos: {at.requisitosTecnicos}</div>}
+                  </td>
+                  <td style={{ padding: '12px 16px', textAlign: 'center', fontSize: '13px' }}><span className="badge badge-gray">{at.unidadeMedicao}</span></td>
+                  <td style={{ padding: '12px 16px', textAlign: 'right', fontSize: '13px', fontWeight: 600 }}>{at.quantidade}</td>
+                  <td style={{ padding: '12px 16px', textAlign: 'right', fontSize: '13px' }}>R$ {(at.valorEstimadoUnitario || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</td>
+                  <td style={{ padding: '12px 16px', textAlign: 'right', fontSize: '13.5px', fontWeight: 700, color: 'var(--blue-primary)' }}>R$ {(at.subtotal || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <div className="mobile-card-view" style={{ padding: '12px' }}>
+          {cotacao.atividades.map((at) => (
+            <div key={at.id} style={{ border: '1px solid var(--border)', borderRadius: '10px', padding: '14px', background: '#fff' }}>
+              <div style={{ fontWeight: 700, color: 'var(--text-main)' }}>#{at.ordem} {at.etapa ? `[${at.etapa}] ` : ''}{at.nome}</div>
+              {at.descricao && <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '4px' }}>{at.descricao}</div>}
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginTop: '10px', fontSize: '13px' }}>
+                <div><span style={{ color: 'var(--text-muted)' }}>Unidade:</span> <strong>{at.unidadeMedicao}</strong></div>
+                <div><span style={{ color: 'var(--text-muted)' }}>Qtd:</span> <strong>{at.quantidade}</strong></div>
+                <div><span style={{ color: 'var(--text-muted)' }}>Estimado:</span> <strong>R$ {(at.valorEstimadoUnitario || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</strong></div>
+                <div><span style={{ color: 'var(--text-muted)' }}>Subtotal:</span> <strong style={{ color: 'var(--blue-primary)' }}>R$ {(at.subtotal || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</strong></div>
+              </div>
+            </div>
+          ))}
+        </div>
       </div>
 
       {/* FORNECEDORES CONVIDADOS & LINKS PÚBLICOS */}

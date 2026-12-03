@@ -52,6 +52,7 @@ public class CotacoesController(NexoDbContext db, ITenantContext tenant, ITenant
     [Authorize(Roles = "TenantAdmin,Buyer")]
     public async Task<IActionResult> Create([FromBody] CriarCotacaoRequest r)
     {
+        if (tenant.CurrentTenantId is not Guid tenantId) return Forbid();
         if (r.Itens == null || r.Itens.Count == 0) return BadRequest(new { erro = "Selecione ao menos um produto." });
         if (r.Itens.Count > 300) return BadRequest(new { erro = "Máximo de 300 itens por cotação." });
         if (r.Itens.Any(i => i.Quantidade <= 0 || i.Quantidade > 99_999_999)) return BadRequest(new { erro = "Todas as quantidades devem ser maiores que zero." });
@@ -59,12 +60,14 @@ public class CotacoesController(NexoDbContext db, ITenantContext tenant, ITenant
         var fids = (r.FornecedorIds ?? new()).Distinct().ToList();
         if (fids.Count == 0) return BadRequest(new { erro = "Selecione ao menos um fornecedor." });
         if (fids.Count > 30) return BadRequest(new { erro = "Máximo de 30 fornecedores por cotação." });
+        if (r.FilialId.HasValue && !await db.Filiais.AnyAsync(f => f.Id == r.FilialId.Value && f.TenantId == tenantId))
+            return BadRequest(new { erro = "A filial informada não pertence à empresa autenticada." });
 
         var cfg = await cfgService.GetAsync();
         var pids = r.Itens.Select(i => i.ProdutoId).ToList();
-        var produtos = await db.Produtos.AsNoTracking().Where(p => pids.Contains(p.Id) && p.Ativo).ToDictionaryAsync(p => p.Id);
+        var produtos = await db.Produtos.AsNoTracking().Where(p => pids.Contains(p.Id) && p.TenantId == tenantId && p.Ativo).ToDictionaryAsync(p => p.Id);
         if (produtos.Count != pids.Count) return BadRequest(new { erro = "Há produtos inválidos na solicitação." });
-        var forns = await db.Fornecedores.AsNoTracking().Where(f => fids.Contains(f.Id) && f.Ativo).ToListAsync();
+        var forns = await db.Fornecedores.AsNoTracking().Where(f => fids.Contains(f.Id) && f.TenantId == tenantId && f.Ativo).ToListAsync();
         if (forns.Count != fids.Count) return BadRequest(new { erro = "Há fornecedores inválidos na solicitação." });
 
         var plano = (await db.Tenants.Include(t => t.Plano).FirstAsync()).Plano;
@@ -83,6 +86,7 @@ public class CotacoesController(NexoDbContext db, ITenantContext tenant, ITenant
 
         var cot = new Cotacao
         {
+            TenantId = tenantId,
             Numero = $"{prefixo}{seq:0000}", Titulo = string.IsNullOrWhiteSpace(r.Titulo) ? "Cotação de compra" : r.Titulo.Trim()[..Math.Min(200, r.Titulo.Trim().Length)],
             Observacoes = (r.Observacoes ?? "").Trim()[..Math.Min(2000, (r.Observacoes ?? "").Trim().Length)], CriadaPorId = tenant.CurrentUserId, DataLimiteResposta = limite,
             FilialId = r.FilialId,
@@ -145,8 +149,19 @@ public class CotacoesController(NexoDbContext db, ITenantContext tenant, ITenant
     [HttpGet("anexos/{anexoId:guid}")]
     public async Task<IActionResult> DownloadAnexo(Guid anexoId)
     {
-        var a = await db.AnexosResposta.AsNoTracking().FirstOrDefaultAsync(x => x.Id == anexoId);
+        if (tenant.CurrentTenantId is not Guid tenantId) return Forbid();
+        var a = await db.AnexosResposta.AsNoTracking()
+            .Include(x => x.Resposta)
+                .ThenInclude(r => r!.CotacaoFornecedor)
+                    .ThenInclude(f => f!.Cotacao)
+            .FirstOrDefaultAsync(x => x.Id == anexoId && x.TenantId == tenantId);
         if (a == null) return NotFound();
+        var resposta = a.Resposta;
+        var cotacaoFornecedor = resposta?.CotacaoFornecedor;
+        var cotacao = cotacaoFornecedor?.Cotacao;
+        if (resposta == null || resposta.TenantId != tenantId || cotacaoFornecedor == null
+            || cotacaoFornecedor.TenantId != tenantId || cotacao?.TenantId != tenantId)
+            return NotFound();
         return File(storage.Open(a.CaminhoStorage), a.ContentType, a.NomeArquivo);
     }
 
@@ -208,10 +223,83 @@ public class CotacoesController(NexoDbContext db, ITenantContext tenant, ITenant
     [HttpGet("{id:guid}/comparacao")]
     public async Task<IActionResult> Comparacao(Guid id)
     {
-        var cot = await Full().AsNoTracking().FirstOrDefaultAsync(c => c.Id == id);
+        if (tenant.CurrentTenantId is not Guid tenantId) return Forbid();
+        var cot = await Full().AsNoTracking().FirstOrDefaultAsync(c => c.Id == id && c.TenantId == tenantId);
         if (cot == null) return NotFound(new { erro = "Cotação não encontrada." });
         var cfg = await cfgService.GetAsync();
         return Ok(ComparacaoService.Comparar(cot, ITenantConfigService.ToTributacao(cfg)));
+    }
+
+    /// <summary>
+    /// Persists the server-calculated recommendation without approving the quotation or creating purchase orders.
+    /// TipoRecomendacao is currently FornecedorUnico or Combinacao.
+    /// </summary>
+    [HttpPost("{id:guid}/aplicar-recomendacao")]
+    [Authorize(Roles = "TenantAdmin,Buyer")]
+    public async Task<IActionResult> AplicarRecomendacao(Guid id)
+    {
+        if (tenant.CurrentTenantId is not Guid tenantId) return Forbid();
+        await using var transaction = await db.Database.BeginTransactionAsync();
+        var cot = await Full().FirstOrDefaultAsync(c => c.Id == id && c.TenantId == tenantId);
+        if (cot == null) return NotFound(new { erro = "Cotação não encontrada." });
+        if (cot.Status != "Aberta") return BadRequest(new { erro = "Esta cotação não está aberta." });
+
+        var cfg = await cfgService.GetAsync();
+        var cmp = ComparacaoService.Comparar(cot, ITenantConfigService.ToTributacao(cfg));
+        if (cmp.CotacaoId != id || !cmp.TemPropostas || cmp.Recomendacao == null
+            || cmp.Recomendacao.Escolhas.Count == 0)
+            return BadRequest(new { erro = "Não há recomendação válida para esta cotação." });
+        if (cmp.Recomendacao.Tipo is not ("FornecedorUnico" or "Combinacao"))
+            return BadRequest(new { erro = "Tipo de recomendação não suportado." });
+
+        foreach (var (itemId, fornecedorCotacaoId) in cmp.Recomendacao.Escolhas)
+        {
+            var item = cot.Itens.FirstOrDefault(x => x.Id == itemId && x.CotacaoId == id && x.TenantId == tenantId);
+            if (item == null)
+                return BadRequest(new { erro = "A recomendação contém um item que não pertence a esta cotação." });
+            var fornecedorCotacao = cot.Fornecedores.FirstOrDefault(x =>
+                x.Id == fornecedorCotacaoId && x.CotacaoId == id && x.TenantId == tenantId);
+            if (fornecedorCotacao == null
+                || !cmp.Itens.Any(x => x.CotacaoItemId == itemId
+                    && x.Ofertas.Any(o => o.CotacaoFornecedorId == fornecedorCotacaoId && o.Disponivel)))
+                return BadRequest(new { erro = "A recomendação contém uma oferta inválida para esta cotação." });
+        }
+
+        var economia = ComparacaoService.CalcularEconomia(cmp, cmp.Recomendacao.Escolhas);
+        var alterada = false;
+        foreach (var item in cot.Itens)
+        {
+            var novaEscolha = cmp.Recomendacao.Escolhas.GetValueOrDefault(item.Id);
+            if (item.CotacaoFornecedorEscolhidoId == novaEscolha) continue;
+            var linhasAlteradas = await db.CotacaoItens
+                .Where(x => x.Id == item.Id && x.CotacaoId == id && x.TenantId == tenantId
+                    && x.CotacaoFornecedorEscolhidoId != novaEscolha)
+                .ExecuteUpdateAsync(setters => setters.SetProperty(x => x.CotacaoFornecedorEscolhidoId, novaEscolha));
+            alterada |= linhasAlteradas > 0;
+        }
+
+        if (alterada)
+        {
+            audit.Add("RecomendacaoAplicada", "Cotacao", cot.Id.ToString(), new
+            {
+                tipoRecomendacao = cmp.Recomendacao.Tipo,
+                escolhas = cmp.Recomendacao.Escolhas,
+                economia.TotalAprovado,
+                economia.Realizada
+            }, tenantId);
+            await db.SaveChangesAsync();
+        }
+        await transaction.CommitAsync();
+
+        return Ok(new
+        {
+            mensagem = "Recomendação aplicada à cotação.",
+            cotacaoId = cot.Id,
+            tipoRecomendacao = cmp.Recomendacao.Tipo,
+            escolhas = cmp.Recomendacao.Escolhas,
+            totalAprovado = economia.TotalAprovado,
+            economia = economia.Realizada
+        });
     }
 
     /// <summary>A aprovação final é sempre do comprador (TenantAdmin/Buyer) e pode escolher um fornecedor para tudo ou fornecedores diferentes por item.</summary>
@@ -363,26 +451,30 @@ public class CotacoesController(NexoDbContext db, ITenantContext tenant, ITenant
 
     [HttpGet("{id:guid}/imprimir")]
     [HttpGet("{id:guid}/pdf")]
-    [AllowAnonymous]
+    [Authorize(Roles = "TenantAdmin,Buyer,Viewer,PlatformAdmin")]
     public async Task<IActionResult> VisualizarImpressao(Guid id, [FromQuery] Guid? fornecedorId = null)
     {
+        if (tenant.CurrentTenantId is not Guid tenantId) return Forbid();
         var c = await db.Cotacoes
-            .IgnoreQueryFilters()
             .Include(x => x.Itens)
             .Include(x => x.Fornecedores)
                 .ThenInclude(f => f.Fornecedor)
             .Include(x => x.Fornecedores)
                 .ThenInclude(f => f.Resposta)
                     .ThenInclude(r => r!.Itens)
-            .FirstOrDefaultAsync(x => x.Id == id);
+            .FirstOrDefaultAsync(x => x.Id == id && x.TenantId == tenantId);
 
         if (c == null) return NotFound(new { erro = "Cotação não encontrada." });
+        if (c.Itens.Any(x => x.TenantId != tenantId)
+            || c.Fornecedores.Any(f => f.TenantId != tenantId || f.Fornecedor?.TenantId != tenantId
+                || (f.Resposta != null && (f.Resposta.TenantId != tenantId || f.Resposta.Itens.Any(i => i.TenantId != tenantId)))))
+            return NotFound(new { erro = "Cotação não encontrada." });
 
-        var tenantInfo = await db.Tenants.IgnoreQueryFilters().FirstOrDefaultAsync(t => t.Id == c.TenantId);
+        var tenantInfo = await db.Tenants.FirstOrDefaultAsync(t => t.Id == tenantId && t.Id == c.TenantId);
         Usuario? comprador = null;
         if (c.CriadaPorId.HasValue)
         {
-            comprador = await db.Usuarios.IgnoreQueryFilters().FirstOrDefaultAsync(u => u.Id == c.CriadaPorId.Value);
+            comprador = await db.Usuarios.FirstOrDefaultAsync(u => u.Id == c.CriadaPorId.Value && u.TenantId == tenantId);
         }
 
         CotacaoFornecedor? cf = null;

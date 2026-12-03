@@ -183,6 +183,8 @@ export interface Produto {
   grupo: string;
   categoria?: string;
   precoVenda: number;
+  /** Preço anterior de venda/custo de referência exibido no catálogo; 0 quando ausente. */
+  precoAnterior: number;
   custoAtual: number;
   ultimoCusto: number;
   ultimaCompraEm?: string;

@@ -109,10 +109,17 @@ public record ConfiguracaoDto(string Uf, string RegimeTributario, bool CreditaIc
 public record ProdutoDto(Guid Id, string CodigoErp, string Descricao, string CodigoBarras, string Unidade, string Grupo, string Categoria,
     decimal PrecoVenda, decimal CustoAtual, decimal UltimoCusto, DateTime? UltimaCompraEm, decimal? EstoqueAtual, decimal EstoquePendente,
     decimal EstoqueMinimo, decimal Consumo90Dias, Guid? FornecedorVinculadoId, string? FornecedorVinculadoNome, string Origem,
-    DateTime? UltimaSincronizacaoEm, DateTime DataAtualizacao, string NivelEstoque, decimal? CoberturaDias, decimal SugestaoCompra, decimal? MargemPerc, decimal? EstoqueCritico = null);
+    DateTime? UltimaSincronizacaoEm, DateTime DataAtualizacao, string NivelEstoque, decimal? CoberturaDias, decimal SugestaoCompra, decimal? MargemPerc,
+    decimal? EstoqueCritico = null, decimal PrecoAnterior = 0m);
 
 public record CreateProdutoRequest(string? CodigoErp, string Descricao, string? CodigoBarras, string? Unidade, string? Grupo, string? Categoria,
-    decimal PrecoVenda, decimal CustoAtual, decimal? EstoqueAtual, decimal EstoqueMinimo, Guid? FornecedorVinculadoId, decimal? EstoqueCritico = null);
+    decimal PrecoVenda, decimal CustoAtual, decimal? EstoqueAtual, decimal EstoqueMinimo, Guid? FornecedorVinculadoId, decimal? EstoqueCritico = null,
+    decimal PrecoAnterior = 0m);
+public record UpdateProdutoRequest(string? CodigoErp, string? Descricao, string? CodigoBarras, string? Unidade, string? Grupo, string? Categoria,
+    decimal? PrecoVenda, decimal? CustoAtual, decimal PrecoAnterior, decimal? EstoqueAtual, decimal? EstoqueMinimo, decimal? EstoqueCritico,
+    Guid? FornecedorVinculadoId);
+public record LeadComercialRequest(string? Nome, string? Empresa, string? WhatsApp, string? Segmento, string? Cidade, string? Dificuldade,
+    bool ConsentimentoLgpd, string? Website);
 public record EstoqueMinimoRequest(decimal EstoqueMinimo);
 public record EstoqueCriticoRequest(decimal? EstoqueCritico);
 

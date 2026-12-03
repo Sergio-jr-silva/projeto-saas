@@ -2,21 +2,46 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../../services/api';
 import { Produto } from '../../types';
+import { formatCurrencyBRL, formatNumberBR } from '../../utils/format';
 import {
   Search,
   Plus,
   AlertTriangle,
-  Package,
   Check,
   Edit2,
   Send,
-  TrendingDown,
-  Layers,
   ChevronLeft,
   ChevronRight,
   ChevronsLeft,
-  ChevronsRight
+  ChevronsRight,
+  X
 } from 'lucide-react';
+
+type ProdutoForm = {
+  codigoErp: string;
+  descricao: string;
+  unidade: string;
+  grupo: string;
+  categoria: string;
+  precoVenda: string;
+  precoAnterior: string;
+  custoAtual: string;
+  estoqueAtual: string;
+  estoqueMinimo: string;
+};
+
+const emptyForm: ProdutoForm = {
+  codigoErp: '',
+  descricao: '',
+  unidade: 'UN',
+  grupo: '',
+  categoria: '',
+  precoVenda: '',
+  precoAnterior: '',
+  custoAtual: '',
+  estoqueAtual: '',
+  estoqueMinimo: '',
+};
 
 export const Produtos: React.FC = () => {
   const navigate = useNavigate();
@@ -26,29 +51,29 @@ export const Produtos: React.FC = () => {
   const [apenasEstoqueBaixo, setApenasEstoqueBaixo] = useState(false);
   const [loading, setLoading] = useState(true);
 
-  // Paginação completa
   const [paginaAtual, setPaginaAtual] = useState(1);
   const [tamanhoPagina, setTamanhoPagina] = useState(50);
   const totalPaginas = Math.max(1, Math.ceil(total / tamanhoPagina));
 
-  // Seleção múltipla para cotação rápida
   const [selecionados, setSelecionados] = useState<string[]>([]);
 
-  // Edição inline de estoque mínimo
   const [editandoMinimoId, setEditandoMinimoId] = useState<string | null>(null);
   const [novoMinimoValor, setNovoMinimoValor] = useState<string>('');
 
-  // Modal novo produto
   const [showModal, setShowModal] = useState(false);
-  const [codigoErp, setCodigoErp] = useState('');
-  const [descricao, setDescricao] = useState('');
-  const [unidade, setUnidade] = useState('UN');
-  const [grupo, setGrupo] = useState('');
-  const [categoria, setCategoria] = useState('');
-  const [precoVenda, setPrecoVenda] = useState('');
-  const [custoAtual, setCustoAtual] = useState('');
-  const [estoqueAtual, setEstoqueAtual] = useState('');
-  const [estoqueMinimo, setEstoqueMinimo] = useState('');
+  const [form, setForm] = useState<ProdutoForm>(emptyForm);
+  const [salvando, setSalvando] = useState(false);
+
+  const [produtoEditando, setProdutoEditando] = useState<Produto | null>(null);
+  const [editForm, setEditForm] = useState<ProdutoForm>(emptyForm);
+  const [salvandoEdicao, setSalvandoEdicao] = useState(false);
+
+  const parseDecimal = (value: string) => {
+    if (value === '') return 0;
+    const normalized = value.replace(/\./g, '').replace(',', '.');
+    const parsed = Number(normalized);
+    return Number.isFinite(parsed) ? parsed : 0;
+  };
 
   const loadProdutos = async () => {
     setLoading(true);
@@ -117,33 +142,79 @@ export const Produtos: React.FC = () => {
     }
   };
 
+  const abrirModalCriar = () => {
+    setForm(emptyForm);
+    setShowModal(true);
+  };
+
+  const abrirModalEditar = (p: Produto) => {
+    setProdutoEditando(p);
+    setEditForm({
+      codigoErp: p.codigoErp || '',
+      descricao: p.descricao || '',
+      unidade: p.unidade || 'UN',
+      grupo: p.grupo || '',
+      categoria: p.categoria || '',
+      precoVenda: String(p.precoVenda ?? 0),
+      precoAnterior: String(p.precoAnterior ?? 0),
+      custoAtual: String(p.custoAtual ?? 0),
+      estoqueAtual: String(p.estoqueAtual ?? 0),
+      estoqueMinimo: String(p.estoqueMinimo ?? 0),
+    });
+  };
+
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
+    setSalvando(true);
     try {
       await api.post('/produtos', {
-        codigoErp,
-        descricao,
-        unidade,
-        grupo,
-        categoria: categoria || 'Geral',
-        precoVenda: parseFloat(precoVenda) || 0,
-        custoAtual: parseFloat(custoAtual) || 0,
-        estoqueAtual: parseFloat(estoqueAtual) || 0,
-        estoqueMinimo: parseFloat(estoqueMinimo) || 0,
+        codigoErp: form.codigoErp,
+        descricao: form.descricao,
+        unidade: form.unidade,
+        grupo: form.grupo,
+        categoria: form.categoria || 'Geral',
+        precoVenda: parseDecimal(form.precoVenda),
+        precoAnterior: parseDecimal(form.precoAnterior),
+        custoAtual: parseDecimal(form.custoAtual),
+        estoqueAtual: parseDecimal(form.estoqueAtual),
+        estoqueMinimo: parseDecimal(form.estoqueMinimo),
       });
 
       setShowModal(false);
-      setCodigoErp('');
-      setDescricao('');
-      setGrupo('');
-      setCategoria('');
-      setPrecoVenda('');
-      setCustoAtual('');
-      setEstoqueAtual('');
-      setEstoqueMinimo('');
+      setForm(emptyForm);
       loadProdutos();
     } catch (err: any) {
       alert('Erro ao cadastrar produto: ' + err.message);
+    } finally {
+      setSalvando(false);
+    }
+  };
+
+  const handleUpdate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!produtoEditando) return;
+    setSalvandoEdicao(true);
+    try {
+      const payload = {
+        codigoErp: editForm.codigoErp,
+        descricao: editForm.descricao,
+        unidade: editForm.unidade,
+        grupo: editForm.grupo,
+        categoria: editForm.categoria || 'Geral',
+        precoVenda: parseDecimal(editForm.precoVenda),
+        precoAnterior: parseDecimal(editForm.precoAnterior),
+        custoAtual: parseDecimal(editForm.custoAtual),
+        estoqueAtual: parseDecimal(editForm.estoqueAtual),
+        estoqueMinimo: parseDecimal(editForm.estoqueMinimo),
+        ativo: produtoEditando.ativo,
+      };
+      await api.put(`/produtos/${produtoEditando.id}`, payload);
+      setProdutoEditando(null);
+      await loadProdutos();
+    } catch (err: any) {
+      alert('Erro ao atualizar produto: ' + err.message);
+    } finally {
+      setSalvandoEdicao(false);
     }
   };
 
@@ -167,6 +238,69 @@ export const Produtos: React.FC = () => {
     navigate(`/cotacoes/nova?itens=${selecionados.join(',')}`);
   };
 
+  const renderFormFields = (value: ProdutoForm, onChange: (next: ProdutoForm) => void) => (
+    <>
+      <div className="form-grid-responsive-2" style={{ marginBottom: '14px' }}>
+        <div>
+          <label>Código ERP / Ref.</label>
+          <input value={value.codigoErp} onChange={(e) => onChange({ ...value, codigoErp: e.target.value })} placeholder="Ex: PROD-100" />
+        </div>
+        <div>
+          <label>Descrição do Produto *</label>
+          <input required value={value.descricao} onChange={(e) => onChange({ ...value, descricao: e.target.value })} placeholder="Ex: Arroz Branco Tipo 1 5kg" />
+        </div>
+      </div>
+
+      <div className="form-grid-responsive-3" style={{ marginBottom: '14px' }}>
+        <div>
+          <label>Unidade</label>
+          <select value={value.unidade} onChange={(e) => onChange({ ...value, unidade: e.target.value })}>
+            <option value="UN">UN</option>
+            <option value="KG">KG</option>
+            <option value="CX">CX</option>
+            <option value="FD">FD</option>
+            <option value="PCT">PCT</option>
+            <option value="LT">LT</option>
+          </select>
+        </div>
+        <div>
+          <label>Grupo / Setor</label>
+          <input value={value.grupo} onChange={(e) => onChange({ ...value, grupo: e.target.value })} placeholder="Ex: Alimentos" />
+        </div>
+        <div>
+          <label>Categoria</label>
+          <input value={value.categoria} onChange={(e) => onChange({ ...value, categoria: e.target.value })} placeholder="Ex: Grãos" />
+        </div>
+      </div>
+
+      <div className="form-grid-responsive-3" style={{ marginBottom: '14px' }}>
+        <div>
+          <label>Preço de Venda (R$)</label>
+          <input type="number" step="0.01" min="0" value={value.precoVenda} onChange={(e) => onChange({ ...value, precoVenda: e.target.value })} placeholder="0,00" />
+        </div>
+        <div>
+          <label>Preço anterior (R$)</label>
+          <input type="number" step="0.01" min="0" value={value.precoAnterior} onChange={(e) => onChange({ ...value, precoAnterior: e.target.value })} placeholder="0,00" />
+        </div>
+        <div>
+          <label>Custo Atual (R$)</label>
+          <input type="number" step="0.01" min="0" value={value.custoAtual} onChange={(e) => onChange({ ...value, custoAtual: e.target.value })} placeholder="0,00" />
+        </div>
+      </div>
+
+      <div className="form-grid-responsive-2" style={{ marginBottom: '24px' }}>
+        <div>
+          <label>Estoque Atual</label>
+          <input type="number" step="any" value={value.estoqueAtual} onChange={(e) => onChange({ ...value, estoqueAtual: e.target.value })} placeholder="0" />
+        </div>
+        <div>
+          <label>Estoque Mínimo de Segurança</label>
+          <input type="number" step="any" min="0" value={value.estoqueMinimo} onChange={(e) => onChange({ ...value, estoqueMinimo: e.target.value })} placeholder="0" />
+        </div>
+      </div>
+    </>
+  );
+
   return (
     <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', flexWrap: 'wrap', gap: '12px' }}>
@@ -179,23 +313,22 @@ export const Produtos: React.FC = () => {
           </p>
         </div>
 
-        <div style={{ display: 'flex', gap: '10px' }}>
+        <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
           {selecionados.length > 0 && (
             <button onClick={irParaNovaCotacao} className="btn btn-primary" style={{ backgroundColor: 'var(--green)' }}>
               <Send size={16} /> Criar Cotação com Selecionados ({selecionados.length})
             </button>
           )}
 
-          <button onClick={() => setShowModal(true)} className="btn btn-secondary">
+          <button onClick={abrirModalCriar} className="btn btn-secondary">
             <Plus size={16} /> Cadastrar Manualmente
           </button>
         </div>
       </div>
 
-      {/* FILTROS */}
       <div className="card" style={{ marginBottom: '20px', padding: '14px 18px' }}>
         <div style={{ display: 'flex', gap: '16px', alignItems: 'center', flexWrap: 'wrap' }}>
-          <div style={{ flex: 1, minWidth: '240px', position: 'relative' }}>
+          <div style={{ flex: 1, minWidth: 'min(100%, 240px)', position: 'relative' }}>
             <Search size={16} style={{ position: 'absolute', left: '10px', top: '11px', color: 'var(--text-muted)' }} />
             <input
               placeholder="Pesquisar por descrição, código ERP ou código de barras..."
@@ -219,9 +352,8 @@ export const Produtos: React.FC = () => {
         </div>
       </div>
 
-      {/* TABELA DE PRODUTOS */}
       <div className="card">
-        <div className="table-container">
+        <div className="table-container desktop-table-view">
           <table>
             <thead>
               <tr>
@@ -238,22 +370,23 @@ export const Produtos: React.FC = () => {
                 <th>Nível Estoque</th>
                 <th style={{ textAlign: 'right' }}>Estoque Atual</th>
                 <th style={{ textAlign: 'right' }}>Estoque Mín.</th>
-                <th style={{ textAlign: 'right' }}>Consumo 90d</th>
                 <th style={{ textAlign: 'right' }}>Sugestão Compra</th>
                 <th style={{ textAlign: 'right' }}>Último Custo</th>
+                <th style={{ textAlign: 'right' }}>Preço anterior</th>
                 <th style={{ textAlign: 'right' }}>Preço Venda</th>
+                <th style={{ textAlign: 'right' }}>Ações</th>
               </tr>
             </thead>
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={10} style={{ textAlign: 'center', padding: '30px', color: 'var(--text-muted)' }}>
+                  <td colSpan={11} style={{ textAlign: 'center', padding: '30px', color: 'var(--text-muted)' }}>
                     Consultando estoque e produtos...
                   </td>
                 </tr>
               ) : produtos.length === 0 ? (
                 <tr>
-                  <td colSpan={10} style={{ textAlign: 'center', padding: '40px', color: 'var(--text-muted)' }}>
+                  <td colSpan={11} style={{ textAlign: 'center', padding: '40px', color: 'var(--text-muted)' }}>
                     Nenhum produto encontrado. Sincronize com o ERP Firebird ou cadastre manualmente.
                   </td>
                 </tr>
@@ -264,12 +397,7 @@ export const Produtos: React.FC = () => {
                   return (
                     <tr key={p.id} style={{ backgroundColor: check ? 'var(--blue-light)' : undefined }}>
                       <td style={{ textAlign: 'center' }}>
-                        <input
-                          type="checkbox"
-                          checked={check}
-                          onChange={() => toggleSelect(p.id)}
-                          style={{ width: 'auto' }}
-                        />
+                        <input type="checkbox" checked={check} onChange={() => toggleSelect(p.id)} style={{ width: 'auto' }} />
                       </td>
                       <td style={{ fontFamily: 'monospace', fontWeight: 600 }}>{p.codigoErp || '—'}</td>
                       <td>
@@ -281,11 +409,9 @@ export const Produtos: React.FC = () => {
                       <td>{badgeNivel(p.nivelEstoque)}</td>
                       <td style={{ textAlign: 'right' }}>
                         <span style={{ fontWeight: 700, color: isCritico ? 'var(--red)' : 'var(--text-main)' }}>
-                          {p.estoqueAtual === null || p.estoqueAtual === undefined ? '—' : p.estoqueAtual.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                          {p.estoqueAtual === null || p.estoqueAtual === undefined ? '—' : formatNumberBR(p.estoqueAtual)}
                         </span>
                       </td>
-
-                      {/* EDIÇÃO INLINE DE ESTOQUE MÍNIMO */}
                       <td style={{ textAlign: 'right' }}>
                         {editandoMinimoId === p.id ? (
                           <div style={{ display: 'flex', gap: '4px', justifyContent: 'flex-end', alignItems: 'center' }}>
@@ -297,53 +423,29 @@ export const Produtos: React.FC = () => {
                               style={{ width: '70px', padding: '4px', textAlign: 'right', fontSize: '12px' }}
                               autoFocus
                             />
-                            <button
-                              onClick={() => salvarEstoqueMinimo(p.id)}
-                              className="btn btn-primary"
-                              style={{ padding: '4px 6px' }}
-                            >
+                            <button onClick={() => salvarEstoqueMinimo(p.id)} className="btn btn-primary" style={{ padding: '4px 6px' }}>
                               <Check size={12} />
                             </button>
                           </div>
                         ) : (
-                          <div
-                            onClick={() => iniciarEdicaoMinimo(p)}
-                            style={{
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              gap: '4px',
-                              cursor: 'pointer',
-                              padding: '2px 6px',
-                              borderRadius: '4px',
-                            }}
-                            title="Clique para editar o estoque mínimo"
-                          >
-                            <span>{p.estoqueMinimo.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</span>
+                          <div onClick={() => iniciarEdicaoMinimo(p)} style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', cursor: 'pointer', padding: '2px 6px', borderRadius: '4px' }} title="Clique para editar o estoque mínimo">
+                            <span>{formatNumberBR(p.estoqueMinimo)}</span>
                             <Edit2 size={12} color="var(--text-muted)" />
                           </div>
                         )}
                       </td>
-
-                      <td style={{ textAlign: 'right', color: 'var(--text-muted)' }}>
-                        {p.consumo90Dias.toLocaleString('pt-BR', { minimumFractionDigits: 1 })}
-                      </td>
-
                       <td style={{ textAlign: 'right' }}>
-                        <span
-                          style={{
-                            fontWeight: 800,
-                            color: p.sugestaoCompra > 0 ? 'var(--primary)' : 'var(--text-muted)',
-                          }}
-                        >
-                          {p.sugestaoCompra > 0 ? p.sugestaoCompra.toLocaleString('pt-BR') : '—'}
+                        <span style={{ fontWeight: 800, color: p.sugestaoCompra > 0 ? 'var(--primary)' : 'var(--text-muted)' }}>
+                          {p.sugestaoCompra > 0 ? formatNumberBR(p.sugestaoCompra, 0, 0) : '—'}
                         </span>
                       </td>
-
+                      <td style={{ textAlign: 'right' }}>{formatCurrencyBRL(p.custoAtual)}</td>
+                      <td style={{ textAlign: 'right', color: 'var(--text-muted)' }}>{formatCurrencyBRL(p.precoAnterior)}</td>
+                      <td style={{ textAlign: 'right', fontWeight: 600 }}>{formatCurrencyBRL(p.precoVenda)}</td>
                       <td style={{ textAlign: 'right' }}>
-                        R$ {p.custoAtual.toFixed(2).replace('.', ',')}
-                      </td>
-                      <td style={{ textAlign: 'right', fontWeight: 600 }}>
-                        R$ {p.precoVenda.toFixed(2).replace('.', ',')}
+                        <button className="btn btn-secondary" style={{ padding: '6px 10px', fontSize: '12px' }} onClick={() => abrirModalEditar(p)}>
+                          <Edit2 size={13} /> Editar
+                        </button>
                       </td>
                     </tr>
                   );
@@ -353,40 +455,60 @@ export const Produtos: React.FC = () => {
           </table>
         </div>
 
-        {/* BARRA DE PAGINAÇÃO COMPLETA */}
-        <div style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          padding: '16px 20px',
-          borderTop: '1px solid var(--border)',
-          flexWrap: 'wrap',
-          gap: '12px',
-          backgroundColor: '#FFFFFF',
-          fontSize: '13px',
-          color: 'var(--text-muted)'
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+        <div className="mobile-card-view" style={{ padding: '12px', gap: '12px' }}>
+          {loading ? (
+            <div style={{ textAlign: 'center', padding: '24px', color: 'var(--text-muted)' }}>Consultando estoque e produtos...</div>
+          ) : produtos.length === 0 ? (
+            <div style={{ textAlign: 'center', padding: '24px', color: 'var(--text-muted)' }}>Nenhum produto encontrado.</div>
+          ) : produtos.map((p) => {
+            const check = selecionados.includes(p.id);
+            const isCritico = p.nivelEstoque === 'Zerado' || p.nivelEstoque === 'Critico';
+            return (
+              <div key={p.id} style={{ border: '1px solid var(--border)', borderRadius: '10px', padding: '14px', background: check ? 'var(--blue-light)' : '#fff' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', gap: '10px', alignItems: 'flex-start' }}>
+                  <label style={{ display: 'flex', gap: '10px', alignItems: 'flex-start', margin: 0, flex: 1 }}>
+                    <input type="checkbox" checked={check} onChange={() => toggleSelect(p.id)} style={{ width: 'auto', marginTop: '4px' }} />
+                    <div>
+                      <div style={{ fontWeight: 700, color: 'var(--text-main)' }}>{p.descricao}</div>
+                      <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>{p.codigoErp || '—'} • {p.grupo || 'Geral'} • {p.unidade}</div>
+                    </div>
+                  </label>
+                  {badgeNivel(p.nivelEstoque)}
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginTop: '12px', fontSize: '13px' }}>
+                  <div><span style={{ color: 'var(--text-muted)' }}>Estoque:</span> <strong style={{ color: isCritico ? 'var(--red)' : 'var(--text-main)' }}>{p.estoqueAtual === null ? '—' : formatNumberBR(p.estoqueAtual)}</strong></div>
+                  <div><span style={{ color: 'var(--text-muted)' }}>Mínimo:</span> <strong>{formatNumberBR(p.estoqueMinimo)}</strong></div>
+                  <div><span style={{ color: 'var(--text-muted)' }}>Último custo:</span> <strong>{formatCurrencyBRL(p.custoAtual)}</strong></div>
+                  <div><span style={{ color: 'var(--text-muted)' }}>Preço anterior:</span> <strong>{formatCurrencyBRL(p.precoAnterior)}</strong></div>
+                  <div><span style={{ color: 'var(--text-muted)' }}>Preço venda:</span> <strong>{formatCurrencyBRL(p.precoVenda)}</strong></div>
+                  <div><span style={{ color: 'var(--text-muted)' }}>Sugestão:</span> <strong>{p.sugestaoCompra > 0 ? formatNumberBR(p.sugestaoCompra, 0, 0) : '—'}</strong></div>
+                </div>
+                <div style={{ display: 'flex', gap: '8px', marginTop: '12px', flexWrap: 'wrap' }}>
+                  <button className="btn btn-secondary" style={{ flex: 1, minHeight: '42px' }} onClick={() => iniciarEdicaoMinimo(p)}>Estoque mín.</button>
+                  <button className="btn btn-primary" style={{ flex: 1, minHeight: '42px' }} onClick={() => abrirModalEditar(p)}><Edit2 size={14} /> Editar</button>
+                </div>
+                {editandoMinimoId === p.id && (
+                  <div style={{ display: 'flex', gap: '8px', marginTop: '10px' }}>
+                    <input type="number" step="any" value={novoMinimoValor} onChange={(e) => setNovoMinimoValor(e.target.value)} style={{ flex: 1 }} />
+                    <button className="btn btn-primary" onClick={() => salvarEstoqueMinimo(p.id)}><Check size={14} /> Salvar</button>
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '16px 20px', borderTop: '1px solid var(--border)', flexWrap: 'wrap', gap: '12px', backgroundColor: '#FFFFFF', fontSize: '13px', color: 'var(--text-muted)' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
             <span>
               Exibindo <strong>{produtos.length > 0 ? (paginaAtual - 1) * tamanhoPagina + 1 : 0}</strong> a{' '}
               <strong>{Math.min(paginaAtual * tamanhoPagina, total)}</strong> de <strong>{total}</strong> produtos
             </span>
-            <span style={{ margin: '0 6px' }}>•</span>
             <span>Itens por página:</span>
             <select
               value={tamanhoPagina}
-              onChange={(e) => {
-                setTamanhoPagina(Number(e.target.value));
-                setPaginaAtual(1);
-              }}
-              style={{
-                padding: '4px 8px',
-                border: '1px solid var(--border)',
-                borderRadius: '4px',
-                fontSize: '12.5px',
-                backgroundColor: '#fff',
-                cursor: 'pointer'
-              }}
+              onChange={(e) => { setTamanhoPagina(Number(e.target.value)); setPaginaAtual(1); }}
+              style={{ padding: '4px 8px', border: '1px solid var(--border)', borderRadius: '4px', fontSize: '12.5px', backgroundColor: '#fff', cursor: 'pointer', width: 'auto' }}
             >
               <option value={25}>25</option>
               <option value={50}>50</option>
@@ -395,231 +517,46 @@ export const Produtos: React.FC = () => {
             </select>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-            {/* PRIMEIRA PÁGINA */}
-            <button
-              onClick={() => setPaginaAtual(1)}
-              disabled={paginaAtual <= 1 || loading}
-              className="btn btn-secondary"
-              style={{ padding: '6px 10px', fontSize: '12px', display: 'flex', alignItems: 'center', gap: '4px' }}
-              title="Primeira página"
-            >
-              <ChevronsLeft size={14} /> Primeira
-            </button>
-
-            {/* PÁGINA ANTERIOR */}
-            <button
-              onClick={() => setPaginaAtual((p) => Math.max(1, p - 1))}
-              disabled={paginaAtual <= 1 || loading}
-              className="btn btn-secondary"
-              style={{ padding: '6px 10px', fontSize: '12px', display: 'flex', alignItems: 'center', gap: '4px' }}
-              title="Página anterior"
-            >
-              <ChevronLeft size={14} /> Anterior
-            </button>
-
-            {/* BOTÕES NUMÉRICOS (1, 2, 3...) */}
-            <div style={{ display: 'flex', gap: '4px' }}>
-              {(() => {
-                const paginas: number[] = [];
-                const inicio = Math.max(1, paginaAtual - 2);
-                const fim = Math.min(totalPaginas, paginaAtual + 2);
-                for (let i = inicio; i <= fim; i++) {
-                  paginas.push(i);
-                }
-                return paginas.map((num) => (
-                  <button
-                    key={num}
-                    onClick={() => setPaginaAtual(num)}
-                    style={{
-                      padding: '5px 10px',
-                      borderRadius: '4px',
-                      fontSize: '12.5px',
-                      fontWeight: 600,
-                      cursor: 'pointer',
-                      border: num === paginaAtual ? '1px solid var(--blue-primary)' : '1px solid var(--border)',
-                      backgroundColor: num === paginaAtual ? 'var(--blue-primary)' : '#FFFFFF',
-                      color: num === paginaAtual ? '#FFFFFF' : 'var(--text-main)',
-                      minWidth: '32px'
-                    }}
-                  >
-                    {num}
-                  </button>
-                ));
-              })()}
-            </div>
-
-            {/* PRÓXIMA PÁGINA */}
-            <button
-              onClick={() => setPaginaAtual((p) => Math.min(totalPaginas, p + 1))}
-              disabled={paginaAtual >= totalPaginas || loading}
-              className="btn btn-secondary"
-              style={{ padding: '6px 10px', fontSize: '12px', display: 'flex', alignItems: 'center', gap: '4px' }}
-              title="Próxima página"
-            >
-              Próxima <ChevronRight size={14} />
-            </button>
-
-            {/* BOTÃO PARA A ÚLTIMA PÁGINA */}
-            <button
-              onClick={() => setPaginaAtual(totalPaginas)}
-              disabled={paginaAtual >= totalPaginas || loading}
-              className="btn btn-secondary"
-              style={{ padding: '6px 10px', fontSize: '12px', display: 'flex', alignItems: 'center', gap: '4px' }}
-              title="Ir para a última página"
-            >
-              Última ({totalPaginas}) <ChevronsRight size={14} />
-            </button>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+            <button onClick={() => setPaginaAtual(1)} disabled={paginaAtual <= 1 || loading} className="btn btn-secondary" style={{ padding: '6px 10px', fontSize: '12px' }}><ChevronsLeft size={14} /></button>
+            <button onClick={() => setPaginaAtual((p) => Math.max(1, p - 1))} disabled={paginaAtual <= 1 || loading} className="btn btn-secondary" style={{ padding: '6px 10px', fontSize: '12px' }}><ChevronLeft size={14} /></button>
+            <span style={{ fontSize: '12px', fontWeight: 600 }}>Página {paginaAtual} de {totalPaginas}</span>
+            <button onClick={() => setPaginaAtual((p) => Math.min(totalPaginas, p + 1))} disabled={paginaAtual >= totalPaginas || loading} className="btn btn-secondary" style={{ padding: '6px 10px', fontSize: '12px' }}><ChevronRight size={14} /></button>
+            <button onClick={() => setPaginaAtual(totalPaginas)} disabled={paginaAtual >= totalPaginas || loading} className="btn btn-secondary" style={{ padding: '6px 10px', fontSize: '12px' }}><ChevronsRight size={14} /></button>
           </div>
         </div>
       </div>
 
-      {/* MODAL NOVO PRODUTO */}
       {showModal && (
-        <div
-          style={{
-            position: 'fixed',
-            inset: 0,
-            backgroundColor: 'rgba(30, 41, 59, 0.4)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            zIndex: 50,
-            padding: '20px',
-          }}
-        >
-          <div className="card" style={{ width: '100%', maxWidth: '600px', maxHeight: '90vh', overflowY: 'auto' }}>
-            <div style={{ padding: '18px 24px', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <h2 style={{ fontSize: '18px', fontWeight: 700, color: 'var(--text-main)' }}>
-                Novo Produto (Cadastro Manual)
-              </h2>
-              <button onClick={() => setShowModal(false)} style={{ background: 'none', border: 'none', fontSize: '20px', cursor: 'pointer' }}>
-                ×
-              </button>
+        <div className="modal-overlay">
+          <div className="modal-content-responsive" style={{ maxWidth: '760px' }}>
+            <div style={{ padding: '0 0 16px', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px' }}>
+              <h2 style={{ fontSize: '18px', fontWeight: 700, color: 'var(--text-main)' }}>Novo Produto (Cadastro Manual)</h2>
+              <button onClick={() => setShowModal(false)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)' }} aria-label="Fechar"><X size={20} /></button>
             </div>
-
-            <form onSubmit={handleCreate} style={{ padding: '24px' }}>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: '14px', marginBottom: '14px' }}>
-                <div>
-                  <label style={{ fontSize: '13px', fontWeight: 600, display: 'block', marginBottom: '6px' }}>
-                    Código ERP / Ref.
-                  </label>
-                  <input
-                    value={codigoErp}
-                    onChange={(e) => setCodigoErp(e.target.value)}
-                    placeholder="Ex: PROD-100"
-                  />
-                </div>
-                <div>
-                  <label style={{ fontSize: '13px', fontWeight: 600, display: 'block', marginBottom: '6px' }}>
-                    Descrição do Produto *
-                  </label>
-                  <input
-                    required
-                    value={descricao}
-                    onChange={(e) => setDescricao(e.target.value)}
-                    placeholder="Ex: Arroz Branco Tipo 1 5kg"
-                  />
-                </div>
+            <form onSubmit={handleCreate} style={{ paddingTop: '20px' }}>
+              {renderFormFields(form, setForm)}
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '12px', flexWrap: 'wrap' }}>
+                <button type="button" onClick={() => setShowModal(false)} className="btn btn-secondary">Cancelar</button>
+                <button type="submit" className="btn btn-primary" disabled={salvando}>{salvando ? 'Salvando...' : 'Cadastrar Produto'}</button>
               </div>
+            </form>
+          </div>
+        </div>
+      )}
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '14px', marginBottom: '14px' }}>
-                <div>
-                  <label style={{ fontSize: '13px', fontWeight: 600, display: 'block', marginBottom: '6px' }}>
-                    Unidade
-                  </label>
-                  <select value={unidade} onChange={(e) => setUnidade(e.target.value)}>
-                    <option value="UN">UN</option>
-                    <option value="KG">KG</option>
-                    <option value="CX">CX</option>
-                    <option value="FD">FD</option>
-                    <option value="PCT">PCT</option>
-                    <option value="LT">LT</option>
-                  </select>
-                </div>
-                <div>
-                  <label style={{ fontSize: '13px', fontWeight: 600, display: 'block', marginBottom: '6px' }}>
-                    Grupo / Setor
-                  </label>
-                  <input
-                    value={grupo}
-                    onChange={(e) => setGrupo(e.target.value)}
-                    placeholder="Ex: Alimentos"
-                  />
-                </div>
-                <div>
-                  <label style={{ fontSize: '13px', fontWeight: 600, display: 'block', marginBottom: '6px' }}>
-                    Categoria
-                  </label>
-                  <input
-                    value={categoria}
-                    onChange={(e) => setCategoria(e.target.value)}
-                    placeholder="Ex: Grãos"
-                  />
-                </div>
-              </div>
-
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px', marginBottom: '14px' }}>
-                <div>
-                  <label style={{ fontSize: '13px', fontWeight: 600, display: 'block', marginBottom: '6px' }}>
-                    Preço de Venda (R$)
-                  </label>
-                  <input
-                    type="number"
-                    step="0.01"
-                    value={precoVenda}
-                    onChange={(e) => setPrecoVenda(e.target.value)}
-                    placeholder="0,00"
-                  />
-                </div>
-                <div>
-                  <label style={{ fontSize: '13px', fontWeight: 600, display: 'block', marginBottom: '6px' }}>
-                    Custo Atual (R$)
-                  </label>
-                  <input
-                    type="number"
-                    step="0.01"
-                    value={custoAtual}
-                    onChange={(e) => setCustoAtual(e.target.value)}
-                    placeholder="0,00"
-                  />
-                </div>
-              </div>
-
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px', marginBottom: '24px' }}>
-                <div>
-                  <label style={{ fontSize: '13px', fontWeight: 600, display: 'block', marginBottom: '6px' }}>
-                    Estoque Atual
-                  </label>
-                  <input
-                    type="number"
-                    step="any"
-                    value={estoqueAtual}
-                    onChange={(e) => setEstoqueAtual(e.target.value)}
-                    placeholder="0"
-                  />
-                </div>
-                <div>
-                  <label style={{ fontSize: '13px', fontWeight: 600, display: 'block', marginBottom: '6px' }}>
-                    Estoque Mínimo de Segurança
-                  </label>
-                  <input
-                    type="number"
-                    step="any"
-                    value={estoqueMinimo}
-                    onChange={(e) => setEstoqueMinimo(e.target.value)}
-                    placeholder="0"
-                  />
-                </div>
-              </div>
-
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '12px' }}>
-                <button type="button" onClick={() => setShowModal(false)} className="btn btn-secondary">
-                  Cancelar
-                </button>
-                <button type="submit" className="btn btn-primary">
-                  Cadastrar Produto
-                </button>
+      {produtoEditando && (
+        <div className="modal-overlay">
+          <div className="modal-content-responsive" style={{ maxWidth: '760px' }}>
+            <div style={{ padding: '0 0 16px', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px' }}>
+              <h2 style={{ fontSize: '18px', fontWeight: 700, color: 'var(--text-main)' }}>Editar Produto</h2>
+              <button onClick={() => setProdutoEditando(null)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)' }} aria-label="Fechar"><X size={20} /></button>
+            </div>
+            <form onSubmit={handleUpdate} style={{ paddingTop: '20px' }}>
+              {renderFormFields(editForm, setEditForm)}
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '12px', flexWrap: 'wrap' }}>
+                <button type="button" onClick={() => setProdutoEditando(null)} className="btn btn-secondary">Cancelar</button>
+                <button type="submit" className="btn btn-primary" disabled={salvandoEdicao}>{salvandoEdicao ? 'Salvando...' : 'Salvar Alterações'}</button>
               </div>
             </form>
           </div>

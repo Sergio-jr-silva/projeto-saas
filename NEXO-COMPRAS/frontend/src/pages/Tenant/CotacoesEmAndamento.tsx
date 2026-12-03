@@ -102,7 +102,7 @@ export const CotacoesEmAndamento: React.FC = () => {
       {/* FILTROS */}
       <div className="card" style={{ marginBottom: '20px', padding: '14px 18px' }}>
         <div style={{ display: 'flex', gap: '16px', alignItems: 'center', flexWrap: 'wrap' }}>
-          <div style={{ flex: 1, minWidth: '240px', position: 'relative' }}>
+          <div style={{ flex: 1, minWidth: 'min(100%, 240px)', position: 'relative' }}>
             <Search size={16} style={{ position: 'absolute', left: '10px', top: '11px', color: 'var(--text-muted)' }} />
             <input
               placeholder="Pesquisar por número ou título da cotação..."

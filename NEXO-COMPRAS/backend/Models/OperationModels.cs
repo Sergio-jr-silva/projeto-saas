@@ -11,6 +11,7 @@ public class Produto : BaseEntity, ITenantEntity
     public string Categoria { get; set; } = string.Empty;
     public string Ncm { get; set; } = string.Empty;
     public decimal PrecoVenda { get; set; }
+    public decimal PrecoAnterior { get; set; } = 0m;
     public decimal CustoAtual { get; set; }
     public decimal UltimoCusto { get; set; }        // último preço de compra conhecido
     public DateTime? UltimaCompraEm { get; set; }

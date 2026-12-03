@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Nexo.Api.Data;
 using Nexo.Api.DTOs;
 using Nexo.Api.Models;
+using Nexo.Api.MultiTenancy;
 using Nexo.Api.Security;
 using Nexo.Api.Services;
 
@@ -12,7 +13,7 @@ namespace Nexo.Api.Controllers;
 [ApiController]
 [Route("api/[controller]")]
 [Authorize(Roles = "TenantAdmin,Buyer,Viewer,PlatformAdmin")]
-public class FornecedoresController(NexoDbContext db, IAuditService audit) : ControllerBase
+public class FornecedoresController(NexoDbContext db, IAuditService audit, ITenantContext tenant) : ControllerBase
 {
     private static FornecedorDto ToDto(Fornecedor f) => new(f.Id, f.CodigoErp, f.RazaoSocial, f.NomeFantasia, f.Cnpj, f.InscricaoEstadual, f.Email, f.Telefone,
         f.Whatsapp, f.Contato, f.Endereco, f.Cidade, f.Uf, f.PrazoEntregaPadrao, f.CondicoesPagamento, f.Observacoes, f.Origem, f.Ativo);
@@ -20,7 +21,9 @@ public class FornecedoresController(NexoDbContext db, IAuditService audit) : Con
     [HttpGet]
     public async Task<IActionResult> List([FromQuery] string? q, [FromQuery] bool incluirInativos = false)
     {
-        var query = db.Fornecedores.AsNoTracking().AsQueryable();
+        if (!tenant.CurrentTenantId.HasValue) return Forbid();
+        var tenantId = tenant.CurrentTenantId.Value;
+        var query = db.Fornecedores.AsNoTracking().Where(f => f.TenantId == tenantId).AsQueryable();
         if (!incluirInativos) query = query.Where(f => f.Ativo);
         if (!string.IsNullOrWhiteSpace(q))
         {
@@ -39,7 +42,8 @@ public class FornecedoresController(NexoDbContext db, IAuditService audit) : Con
     [HttpGet("{id:guid}")]
     public async Task<IActionResult> Get(Guid id)
     {
-        var f = await db.Fornecedores.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id);
+        if (!tenant.CurrentTenantId.HasValue) return Forbid();
+        var f = await db.Fornecedores.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id && x.TenantId == tenant.CurrentTenantId.Value);
         return f == null ? NotFound(new { erro = "Fornecedor não encontrado." }) : Ok(ToDto(f));
     }
 
@@ -64,13 +68,16 @@ public class FornecedoresController(NexoDbContext db, IAuditService audit) : Con
     [Authorize(Roles = "TenantAdmin,Buyer")]
     public async Task<IActionResult> Create([FromBody] SaveFornecedorRequest r)
     {
+        if (!tenant.CurrentTenantId.HasValue) return Forbid();
+        var tenantId = tenant.CurrentTenantId.Value;
         var erro = Validate(r, true);
         if (erro != null) return BadRequest(new { erro });
-        var plano = (await db.Tenants.Include(t => t.Plano).FirstAsync()).Plano;
-        if (plano != null && await db.Fornecedores.CountAsync(f => f.Ativo) >= plano.MaxFornecedores)
+        var plano = (await db.Tenants.Include(t => t.Plano).FirstAsync(t => t.Id == tenantId)).Plano;
+        if (plano != null && await db.Fornecedores.CountAsync(f => f.TenantId == tenantId && f.Ativo) >= plano.MaxFornecedores)
             return BadRequest(new { erro = $"Limite de {plano.MaxFornecedores} fornecedores do plano '{plano.Nome}' atingido." });
         var f = new Fornecedor
         {
+            TenantId = tenantId,
             RazaoSocial = T(string.IsNullOrWhiteSpace(r.RazaoSocial) ? r.NomeFantasia : r.RazaoSocial), NomeFantasia = T(string.IsNullOrWhiteSpace(r.NomeFantasia) ? r.RazaoSocial : r.NomeFantasia),
             Cnpj = new string((r.Cnpj ?? "").Where(char.IsDigit).ToArray()), InscricaoEstadual = T(r.InscricaoEstadual, 30), Email = T(r.Email, 150).ToLowerInvariant(),
             Telefone = T(r.Telefone, 30), Whatsapp = T(r.Whatsapp, 30), Contato = T(r.Contato, 100), Endereco = T(r.Endereco, 250), Cidade = T(r.Cidade, 100),
@@ -88,9 +95,10 @@ public class FornecedoresController(NexoDbContext db, IAuditService audit) : Con
     [Authorize(Roles = "TenantAdmin,Buyer")]
     public async Task<IActionResult> Update(Guid id, [FromBody] SaveFornecedorRequest r)
     {
+        if (!tenant.CurrentTenantId.HasValue) return Forbid();
         var erro = Validate(r, false);
         if (erro != null) return BadRequest(new { erro });
-        var f = await db.Fornecedores.FindAsync(id);
+        var f = await db.Fornecedores.FirstOrDefaultAsync(x => x.Id == id && x.TenantId == tenant.CurrentTenantId.Value);
         if (f == null) return NotFound(new { erro = "Fornecedor não encontrado." });
         f.Email = T(r.Email ?? f.Email, 150).ToLowerInvariant(); f.Telefone = T(r.Telefone ?? f.Telefone, 30); f.Whatsapp = T(r.Whatsapp ?? f.Whatsapp, 30);
         f.Contato = T(r.Contato ?? f.Contato, 100); f.CondicoesPagamento = T(r.CondicoesPagamento ?? f.CondicoesPagamento, 100); f.Observacoes = T(r.Observacoes ?? f.Observacoes, 1000);
@@ -110,7 +118,8 @@ public class FornecedoresController(NexoDbContext db, IAuditService audit) : Con
     [Authorize(Roles = "TenantAdmin,Buyer")]
     public async Task<IActionResult> Deactivate(Guid id)
     {
-        var f = await db.Fornecedores.FindAsync(id);
+        if (!tenant.CurrentTenantId.HasValue) return Forbid();
+        var f = await db.Fornecedores.FirstOrDefaultAsync(x => x.Id == id && x.TenantId == tenant.CurrentTenantId.Value);
         if (f == null) return NotFound(new { erro = "Fornecedor não encontrado." });
         f.Ativo = false;
         audit.Add("FornecedorInativado", "Fornecedor", f.Id.ToString());
@@ -121,16 +130,18 @@ public class FornecedoresController(NexoDbContext db, IAuditService audit) : Con
     [HttpGet("{id:guid}/historico")]
     public async Task<IActionResult> Historico(Guid id)
     {
-        var f = await db.Fornecedores.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id);
+        if (!tenant.CurrentTenantId.HasValue) return Forbid();
+        var tenantId = tenant.CurrentTenantId.Value;
+        var f = await db.Fornecedores.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id && x.TenantId == tenantId);
         if (f == null) return NotFound(new { erro = "Fornecedor não encontrado." });
 
         var cots = await db.CotacaoFornecedores.AsNoTracking().Include(c => c.Cotacao).Include(c => c.Resposta).Include(c => c.Acesso)
-            .Where(c => c.FornecedorId == id).OrderByDescending(c => c.DataCriacao).Take(50).ToListAsync();
+            .Where(c => c.FornecedorId == id && c.TenantId == tenantId).OrderByDescending(c => c.DataCriacao).Take(50).ToListAsync();
         var enviadas = cots.Count;
         var respondidas = cots.Count(c => c.Resposta is { Status: "Enviada" });
         var prazos = cots.Where(c => c.Resposta is { Status: "Enviada", PrazoEntregaDias: > 0 }).Select(c => (decimal)c.Resposta!.PrazoEntregaDias).ToList();
 
-        var precos = await db.HistoricoPrecos.AsNoTracking().Include(h => h.Produto).Where(h => h.FornecedorId == id).OrderByDescending(h => h.Data).Take(300).ToListAsync();
+        var precos = await db.HistoricoPrecos.AsNoTracking().Include(h => h.Produto).Where(h => h.FornecedorId == id && h.TenantId == tenantId).OrderByDescending(h => h.Data).Take(300).ToListAsync();
         var porProduto = precos.GroupBy(p => p.ProdutoId).Select(g => new
         {
             produtoId = g.Key, produto = g.First().Produto!.Descricao, unidade = g.First().Produto!.Unidade, ultimoPreco = g.First().Valor, ultimaCompra = g.First().Data,

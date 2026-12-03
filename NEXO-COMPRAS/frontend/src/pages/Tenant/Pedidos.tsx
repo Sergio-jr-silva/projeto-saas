@@ -205,7 +205,7 @@ export const Pedidos: React.FC = () => {
       {/* FILTROS E BUSCA */}
       <div style={{ background: '#FFFFFF', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', padding: '16px 20px', marginBottom: '20px' }}>
         <div style={{ display: 'flex', gap: '16px', alignItems: 'center', marginBottom: '14px', flexWrap: 'wrap' }}>
-          <div style={{ flex: 1, minWidth: '240px', position: 'relative' }}>
+          <div style={{ flex: 1, minWidth: 'min(100%, 240px)', position: 'relative' }}>
             <Search size={18} style={{ position: 'absolute', left: '12px', top: '10px', color: 'var(--text-muted)' }} />
             <input
               type="text"
@@ -607,86 +607,36 @@ export const Pedidos: React.FC = () => {
               <div style={{ padding: '60px', textAlign: 'center' }}>Carregando dados completos do pedido...</div>
             ) : (
               <div>
-                {/* TOPO DO MODAL */}
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', borderBottom: '1px solid var(--border-light)', paddingBottom: '16px', marginBottom: '20px', flexWrap: 'wrap', gap: '12px' }}>
-                  <div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                      <h2 style={{ fontSize: '20px', fontWeight: 800, color: 'var(--blue-primary)', margin: 0 }}>
-                        {pedidoSelecionado.numero}
-                      </h2>
-                      <span
-                        style={{
-                          padding: '3px 10px',
-                          borderRadius: '12px',
-                          fontSize: '11px',
-                          fontWeight: 700,
-                          backgroundColor: STATUS_CONFIG[pedidoSelecionado.status]?.bg || '#f1f5f9',
-                          color: STATUS_CONFIG[pedidoSelecionado.status]?.text || '#475569'
-                        }}
-                      >
-                        {STATUS_CONFIG[pedidoSelecionado.status]?.label || pedidoSelecionado.status}
-                      </span>
+                                {/* TOPO DO MODAL - estrutura em blocos */}
+                <div style={{ border: '1px solid var(--border)', borderRadius: '10px', overflow: 'hidden', marginBottom: '20px', background: '#fff' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '12px', flexWrap: 'wrap', padding: '16px 20px', background: 'var(--bg-page)', borderBottom: '1px solid var(--border)' }}>
+                    <div>
+                      <div style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Pedido de Compra</div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginTop: '4px', flexWrap: 'wrap' }}>
+                        <h2 style={{ fontSize: '22px', fontWeight: 800, color: 'var(--blue-primary)', margin: 0 }}>{pedidoSelecionado.numero}</h2>
+                        <span style={{ padding: '3px 10px', borderRadius: '12px', fontSize: '11px', fontWeight: 700, backgroundColor: STATUS_CONFIG[pedidoSelecionado.status]?.bg || '#f1f5f9', color: STATUS_CONFIG[pedidoSelecionado.status]?.text || '#475569' }}>{STATUS_CONFIG[pedidoSelecionado.status]?.label || pedidoSelecionado.status}</span>
+                      </div>
+                      <div style={{ fontSize: '13px', color: 'var(--text-muted)', marginTop: '6px' }}>Emiss?o: <strong style={{ color: 'var(--text-main)' }}>{new Date(pedidoSelecionado.dataCriacao).toLocaleDateString('pt-BR')}</strong>{pedidoSelecionado.previsaoEntrega ? <> ? Prev. entrega: <strong style={{ color: 'var(--text-main)' }}>{new Date(pedidoSelecionado.previsaoEntrega).toLocaleDateString('pt-BR')}</strong></> : ''}</div>
                     </div>
-                    <div style={{ fontSize: '13px', color: 'var(--text-muted)', marginTop: '4px' }}>
-                      Fornecedor: <strong>{pedidoSelecionado.fornecedor?.razaoSocial}</strong> • CNPJ: {pedidoSelecionado.fornecedor?.cnpj}
+                    <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                      <button onClick={() => handleCopiarLinkPedido(pedidoSelecionado.id, pedidoSelecionado.numero)} style={{ display: 'flex', alignItems: 'center', gap: '6px', background: copiadoPedidoId === pedidoSelecionado.id ? '#dcfce7' : '#ffffff', color: copiadoPedidoId === pedidoSelecionado.id ? '#166534' : 'var(--blue-primary)', border: '1px solid var(--border)', borderRadius: '6px', padding: '8px 12px', fontWeight: 600, fontSize: '12.5px', cursor: 'pointer', minHeight: '40px' }}>{copiadoPedidoId === pedidoSelecionado.id ? '? Link Copiado' : 'Copiar Link'}</button>
+                      <button onClick={() => handleImprimir(pedidoSelecionado.id)} style={{ display: 'flex', alignItems: 'center', gap: '6px', background: '#eff6ff', color: 'var(--blue-primary)', border: '1px solid #bfdbfe', borderRadius: '6px', padding: '8px 12px', fontWeight: 600, fontSize: '12.5px', cursor: 'pointer', minHeight: '40px' }}><Printer size={15} /> PDF</button>
+                      <button onClick={() => setModalDetalhes(false)} style={{ background: '#f1f5f9', border: 'none', borderRadius: '6px', padding: '8px 14px', fontWeight: 600, fontSize: '12.5px', cursor: 'pointer', color: '#64748b', minHeight: '40px' }}>Fechar</button>
                     </div>
                   </div>
-                  <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                    <button
-                      onClick={() => handleCopiarLinkPedido(pedidoSelecionado.id, pedidoSelecionado.numero)}
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '6px',
-                        background: copiadoPedidoId === pedidoSelecionado.id ? '#dcfce7' : '#ffffff',
-                        color: copiadoPedidoId === pedidoSelecionado.id ? '#166534' : 'var(--blue-primary)',
-                        border: '1px solid var(--border)',
-                        borderRadius: '6px',
-                        padding: '8px 12px',
-                        fontWeight: 600,
-                        fontSize: '12.5px',
-                        cursor: 'pointer',
-                        minHeight: '40px'
-                      }}
-                    >
-                      {copiadoPedidoId === pedidoSelecionado.id ? '✓ Link Copiado' : '🔗 Copiar Link'}
-                    </button>
-                    <button
-                      onClick={() => handleImprimir(pedidoSelecionado.id)}
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '6px',
-                        background: '#eff6ff',
-                        color: 'var(--blue-primary)',
-                        border: '1px solid #bfdbfe',
-                        borderRadius: '6px',
-                        padding: '8px 12px',
-                        fontWeight: 600,
-                        fontSize: '12.5px',
-                        cursor: 'pointer',
-                        minHeight: '40px'
-                      }}
-                    >
-                      <Printer size={15} />
-                      PDF
-                    </button>
-                    <button
-                      onClick={() => setModalDetalhes(false)}
-                      style={{
-                        background: '#f1f5f9',
-                        border: 'none',
-                        borderRadius: '6px',
-                        padding: '8px 14px',
-                        fontWeight: 600,
-                        fontSize: '12.5px',
-                        cursor: 'pointer',
-                        color: '#64748b',
-                        minHeight: '40px'
-                      }}
-                    >
-                      Fechar
-                    </button>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))', gap: '0' }}>
+                    <div style={{ padding: '14px 20px', borderRight: '1px solid var(--border-light)', borderBottom: '1px solid var(--border-light)' }}>
+                      <div style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', marginBottom: '6px' }}>Fornecedor / Destinat?rio</div>
+                      <div style={{ fontSize: '14px', fontWeight: 700, color: 'var(--text-main)' }}>{pedidoSelecionado.fornecedor?.razaoSocial}</div>
+                      <div style={{ fontSize: '12.5px', color: 'var(--text-muted)', marginTop: '4px' }}>CNPJ: {pedidoSelecionado.fornecedor?.cnpj || '?'}</div>
+                      <div style={{ fontSize: '12.5px', color: 'var(--text-muted)' }}>Contato: {pedidoSelecionado.fornecedor?.contato || '?'} {pedidoSelecionado.fornecedor?.email ? `? ${pedidoSelecionado.fornecedor.email}` : ''}</div>
+                    </div>
+                    <div style={{ padding: '14px 20px', borderBottom: '1px solid var(--border-light)' }}>
+                      <div style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', marginBottom: '6px' }}>Condi??es Comerciais</div>
+                      <div style={{ fontSize: '13px', color: 'var(--text-main)' }}><span style={{ color: 'var(--text-muted)' }}>Pagamento:</span> <strong>{pedidoSelecionado.condicaoPagamento || '?'}</strong></div>
+                      <div style={{ fontSize: '13px', color: 'var(--text-main)', marginTop: '4px' }}><span style={{ color: 'var(--text-muted)' }}>Frete:</span> <strong>R$ {Number(pedidoSelecionado.frete || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</strong></div>
+                      <div style={{ fontSize: '13px', color: 'var(--text-main)', marginTop: '4px' }}><span style={{ color: 'var(--text-muted)' }}>Aprovado por:</span> <strong>{pedidoSelecionado.aprovadoPorNome || '?'}</strong></div>
+                    </div>
                   </div>
                 </div>
 
@@ -799,87 +749,80 @@ export const Pedidos: React.FC = () => {
                   </button>
                 </div>
 
-                {/* ITENS DO PEDIDO */}
-                <div style={{ marginBottom: '20px' }}>
-                  <h4 style={{ margin: '0 0 10px 0', fontSize: '14px', fontWeight: 700, color: 'var(--text-main)' }}>
-                    Itens do Pedido ({pedidoSelecionado.itens?.length || 0})
-                  </h4>
-                  <div className="table-container">
+                                {/* ITENS DO PEDIDO - DANFE-like */}
+                <div style={{ marginBottom: '20px', border: '1px solid var(--border)', borderRadius: '10px', overflow: 'hidden', background: '#fff' }}>
+                  <div style={{ padding: '12px 16px', background: 'var(--bg-page)', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' }}>
+                    <h4 style={{ margin: 0, fontSize: '14px', fontWeight: 800, color: 'var(--text-main)' }}>Itens do Pedido ({pedidoSelecionado.itens?.length || 0})</h4>
+                    <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Bloco de itens ? valores ? direita</span>
+                  </div>
+                  <div className="table-container desktop-table-view">
                     <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
                       <thead>
                         <tr style={{ background: '#f8fafc', borderBottom: '1px solid var(--border)' }}>
-                          <th style={{ padding: '8px 12px', textAlign: 'left' }}>Item</th>
-                          <th style={{ padding: '8px 12px', textAlign: 'center' }}>UN</th>
-                          <th style={{ padding: '8px 12px', textAlign: 'right' }}>Qtd</th>
-                          <th style={{ padding: '8px 12px', textAlign: 'right' }}>Preço Unit</th>
-                          <th style={{ padding: '8px 12px', textAlign: 'right' }}>Desc %</th>
-                          <th style={{ padding: '8px 12px', textAlign: 'right' }}>Preço Líq</th>
-                          <th style={{ padding: '8px 12px', textAlign: 'right' }}>ST</th>
-                          <th style={{ padding: '8px 12px', textAlign: 'right' }}>Subtotal</th>
+                          <th style={{ padding: '10px 12px', textAlign: 'left' }}>Item</th>
+                          <th style={{ padding: '10px 12px', textAlign: 'center' }}>UN</th>
+                          <th style={{ padding: '10px 12px', textAlign: 'right' }}>Qtd</th>
+                          <th style={{ padding: '10px 12px', textAlign: 'right' }}>Vl. Unit</th>
+                          <th style={{ padding: '10px 12px', textAlign: 'right' }}>Desc %</th>
+                          <th style={{ padding: '10px 12px', textAlign: 'right' }}>Vl. L?q.</th>
+                          <th style={{ padding: '10px 12px', textAlign: 'right' }}>ST</th>
+                          <th style={{ padding: '10px 12px', textAlign: 'right' }}>Subtotal</th>
                         </tr>
                       </thead>
                       <tbody>
-                        {pedidoSelecionado.itens?.map((i) => (
-                          <tr key={i.id} style={{ borderBottom: '1px solid var(--border-light)' }}>
-                            <td style={{ padding: '8px 12px' }}>
-                              <strong>{i.codigoProduto}</strong> - {i.descricaoProduto}
-                            </td>
-                            <td style={{ padding: '8px 12px', textAlign: 'center' }}>{i.unidade}</td>
-                            <td style={{ padding: '8px 12px', textAlign: 'right' }}>{i.quantidade}</td>
-                            <td style={{ padding: '8px 12px', textAlign: 'right' }}>R$ {i.precoUnitario.toFixed(2)}</td>
-                            <td style={{ padding: '8px 12px', textAlign: 'right' }}>{i.descontoPerc.toFixed(1)}%</td>
-                            <td style={{ padding: '8px 12px', textAlign: 'right' }}>R$ {i.precoLiquidoUnit.toFixed(2)}</td>
-                            <td style={{ padding: '8px 12px', textAlign: 'right' }}>R$ {i.icmsStValor.toFixed(2)}</td>
-                            <td style={{ padding: '8px 12px', textAlign: 'right', fontWeight: 700 }}>R$ {i.subtotal.toFixed(2)}</td>
+                        {pedidoSelecionado.itens?.map((i, idx) => (
+                          <tr key={i.id} style={{ borderBottom: '1px solid var(--border-light)', background: idx % 2 === 1 ? 'var(--bg-gray-light)' : '#fff' }}>
+                            <td style={{ padding: '10px 12px' }}><strong>{i.codigoProduto}</strong> - {i.descricaoProduto}</td>
+                            <td style={{ padding: '10px 12px', textAlign: 'center' }}>{i.unidade}</td>
+                            <td style={{ padding: '10px 12px', textAlign: 'right' }}>{i.quantidade}</td>
+                            <td style={{ padding: '10px 12px', textAlign: 'right' }}>R$ {i.precoUnitario.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                            <td style={{ padding: '10px 12px', textAlign: 'right' }}>{i.descontoPerc.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%</td>
+                            <td style={{ padding: '10px 12px', textAlign: 'right' }}>R$ {i.precoLiquidoUnit.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                            <td style={{ padding: '10px 12px', textAlign: 'right' }}>R$ {i.icmsStValor.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                            <td style={{ padding: '10px 12px', textAlign: 'right', fontWeight: 800, color: 'var(--text-main)' }}>R$ {i.subtotal.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
                           </tr>
                         ))}
                       </tbody>
                     </table>
                   </div>
+                  <div className="mobile-card-view" style={{ padding: '12px' }}>
+                    {pedidoSelecionado.itens?.map((i) => (
+                      <div key={i.id} style={{ border: '1px solid var(--border)', borderRadius: '10px', padding: '12px', background: '#fff' }}>
+                        <div style={{ fontWeight: 700, color: 'var(--text-main)' }}><strong>{i.codigoProduto}</strong> - {i.descricaoProduto}</div>
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginTop: '10px', fontSize: '13px' }}>
+                          <div><span style={{ color: 'var(--text-muted)' }}>Qtd/UN:</span> <strong>{i.quantidade} {i.unidade}</strong></div>
+                          <div style={{ textAlign: 'right' }}><span style={{ color: 'var(--text-muted)' }}>Vl. Unit:</span> <strong>R$ {i.precoUnitario.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</strong></div>
+                          <div><span style={{ color: 'var(--text-muted)' }}>Desc:</span> <strong>{i.descontoPerc.toLocaleString('pt-BR', { minimumFractionDigits: 1 })}%</strong></div>
+                          <div style={{ textAlign: 'right' }}><span style={{ color: 'var(--text-muted)' }}>ST:</span> <strong>R$ {i.icmsStValor.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</strong></div>
+                          <div style={{ gridColumn: 'span 2', textAlign: 'right', borderTop: '1px solid var(--border-light)', paddingTop: '8px' }}><span style={{ color: 'var(--text-muted)' }}>Subtotal:</span> <strong style={{ fontSize: '15px' }}>R$ {i.subtotal.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</strong></div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
                 </div>
 
-                {/* RESUMO DE VALORES E HISTÓRICO DE LOGS */}
-                <div className="two-col-responsive" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '20px' }}>
-                  {/* HISTÓRICO DE EVENTOS */}
-                  <div style={{ border: '1px solid var(--border)', borderRadius: '8px', padding: '14px' }}>
-                    <div style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', marginBottom: '8px' }}>
-                      Linha do Tempo de Eventos
-                    </div>
+                {/* RESUMO DE VALORES E HIST?RICO DE LOGS */}
+                <div className="two-col-responsive" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))', gap: '20px' }}>
+                  <div style={{ border: '1px solid var(--border)', borderRadius: '8px', padding: '14px', background: '#fff' }}>
+                    <div style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', marginBottom: '8px' }}>Linha do Tempo de Eventos</div>
                     <div style={{ maxHeight: '180px', overflowY: 'auto' }}>
                       {pedidoSelecionado.timeline?.map((ev, i) => (
                         <div key={i} style={{ borderLeft: '2px solid #3b82f6', paddingLeft: '10px', marginBottom: '10px' }}>
-                          <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
-                            {new Date(ev.data).toLocaleString('pt-BR')} • {ev.usuario}
-                          </div>
-                          <div style={{ fontSize: '12.5px', fontWeight: 600, color: 'var(--text-main)' }}>
-                            {ev.status}: {ev.descricao}
-                          </div>
+                          <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>{new Date(ev.data).toLocaleString('pt-BR')} ? {ev.usuario}</div>
+                          <div style={{ fontSize: '12.5px', fontWeight: 600, color: 'var(--text-main)' }}>{ev.status}: {ev.descricao}</div>
                         </div>
                       ))}
                     </div>
                   </div>
 
-                  {/* TOTAIS DO PEDIDO */}
-                  <div style={{ background: '#f8fafc', border: '1px solid var(--border)', borderRadius: '8px', padding: '16px' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px', fontSize: '13px' }}>
-                      <span>Subtotal Produtos:</span>
-                      <strong>R$ {pedidoSelecionado.subtotal.toFixed(2)}</strong>
-                    </div>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px', fontSize: '13px', color: '#16a34a' }}>
-                      <span>Descontos:</span>
-                      <span>- R$ {pedidoSelecionado.desconto.toFixed(2)}</span>
-                    </div>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px', fontSize: '13px' }}>
-                      <span>Frete:</span>
-                      <span>+ R$ {pedidoSelecionado.frete.toFixed(2)}</span>
-                    </div>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px', fontSize: '13px' }}>
-                      <span>Impostos (ST):</span>
-                      <span>+ R$ {pedidoSelecionado.impostosTotal.toFixed(2)}</span>
-                    </div>
-                    <div style={{ borderTop: '2px solid #cbd5e1', paddingTop: '8px', marginTop: '8px', display: 'flex', justifyContent: 'space-between', fontSize: '16px', fontWeight: 800, color: '#1e3a8a' }}>
+                  <div style={{ background: 'var(--bg-page)', border: '1px solid var(--border)', borderRadius: '8px', padding: '16px' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px', fontSize: '13px' }}><span>Subtotal Produtos:</span><strong>R$ {pedidoSelecionado.subtotal.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</strong></div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px', fontSize: '13px', color: '#16a34a' }}><span>Descontos:</span><span>- R$ {pedidoSelecionado.desconto.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</span></div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px', fontSize: '13px' }}><span>Frete:</span><span>+ R$ {pedidoSelecionado.frete.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</span></div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px', fontSize: '13px' }}><span>Impostos (ST):</span><span>+ R$ {pedidoSelecionado.impostosTotal.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</span></div>
+                    <div style={{ borderTop: '2px solid var(--blue-primary)', paddingTop: '10px', marginTop: '10px', display: 'flex', justifyContent: 'space-between', fontSize: '16px', fontWeight: 800, color: '#1e3a8a', background: '#fff', marginLeft: '-16px', marginRight: '-16px', marginBottom: '-16px', padding: '12px 16px', borderRadius: '0 0 8px 8px' }}>
                       <span>TOTAL DO PEDIDO:</span>
-                      <span>R$ {pedidoSelecionado.valorTotal.toFixed(2)}</span>
+                      <span>R$ {pedidoSelecionado.valorTotal.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</span>
                     </div>
                   </div>
                 </div>

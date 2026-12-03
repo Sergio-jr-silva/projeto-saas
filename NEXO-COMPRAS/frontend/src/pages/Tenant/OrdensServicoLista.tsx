@@ -153,79 +153,69 @@ export const OrdensServicoLista: React.FC = () => {
             </button>
           </div>
         ) : (
-          <table className="table" style={{ width: '100%', borderCollapse: 'collapse' }}>
-            <thead>
-              <tr style={{ background: '#f8fafc', borderBottom: '1px solid var(--border)' }}>
-                <th style={{ padding: '12px 16px', textAlign: 'left', fontSize: '12px', fontWeight: 700, color: 'var(--text-muted)' }}>NÚMERO DA OS</th>
-                <th style={{ padding: '12px 16px', textAlign: 'left', fontSize: '12px', fontWeight: 700, color: 'var(--text-muted)' }}>COTAÇÃO DE ORIGEM</th>
-                <th style={{ padding: '12px 16px', textAlign: 'left', fontSize: '12px', fontWeight: 700, color: 'var(--text-muted)' }}>FORNECEDOR CONTRATADO</th>
-                <th style={{ padding: '12px 16px', textAlign: 'center', fontSize: '12px', fontWeight: 700, color: 'var(--text-muted)' }}>STATUS</th>
-                <th style={{ padding: '12px 16px', textAlign: 'center', fontSize: '12px', fontWeight: 700, color: 'var(--text-muted)' }}>EXECUÇÃO</th>
-                <th style={{ padding: '12px 16px', textAlign: 'right', fontSize: '12px', fontWeight: 700, color: 'var(--text-muted)' }}>VALOR TOTAL</th>
-                <th style={{ padding: '12px 16px', textAlign: 'center', fontSize: '12px', fontWeight: 700, color: 'var(--text-muted)' }}>AÇÕES</th>
-              </tr>
-            </thead>
-            <tbody>
+          <>
+            <div className="table-container desktop-table-view">
+              <table className="table" style={{ width: '100%', borderCollapse: 'collapse' }}>
+                <thead>
+                  <tr style={{ background: '#f8fafc', borderBottom: '1px solid var(--border)' }}>
+                    <th style={{ padding: '12px 16px', textAlign: 'left', fontSize: '12px', fontWeight: 700, color: 'var(--text-muted)' }}>NÚMERO DA OS</th>
+                    <th style={{ padding: '12px 16px', textAlign: 'left', fontSize: '12px', fontWeight: 700, color: 'var(--text-muted)' }}>COTAÇÃO DE ORIGEM</th>
+                    <th style={{ padding: '12px 16px', textAlign: 'left', fontSize: '12px', fontWeight: 700, color: 'var(--text-muted)' }}>FORNECEDOR CONTRATADO</th>
+                    <th style={{ padding: '12px 16px', textAlign: 'center', fontSize: '12px', fontWeight: 700, color: 'var(--text-muted)' }}>STATUS</th>
+                    <th style={{ padding: '12px 16px', textAlign: 'center', fontSize: '12px', fontWeight: 700, color: 'var(--text-muted)' }}>EXECUÇÃO</th>
+                    <th style={{ padding: '12px 16px', textAlign: 'right', fontSize: '12px', fontWeight: 700, color: 'var(--text-muted)' }}>VALOR TOTAL</th>
+                    <th style={{ padding: '12px 16px', textAlign: 'center', fontSize: '12px', fontWeight: 700, color: 'var(--text-muted)' }}>AÇÕES</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {ordensFiltradas.map((o) => (
+                    <tr key={o.id} style={{ borderBottom: '1px solid var(--border)', transition: 'background-color 0.15s' }}>
+                      <td style={{ padding: '14px 16px' }}>
+                        <div style={{ fontWeight: 800, color: 'var(--blue-primary)', fontSize: '14px' }}>{o.numero}</div>
+                        <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '2px' }}>Criada em: {new Date(o.dataCriacao).toLocaleDateString('pt-BR')}</div>
+                      </td>
+                      <td style={{ padding: '14px 16px' }}>
+                        <div style={{ fontWeight: 700, fontSize: '13px', color: 'var(--text-main)' }}>{o.cotacaoNumero}</div>
+                        <div style={{ fontSize: '11.5px', color: 'var(--text-muted)', marginTop: '2px' }}>{o.cotacaoTitulo}</div>
+                      </td>
+                      <td style={{ padding: '14px 16px' }}>
+                        <div style={{ fontWeight: 700, fontSize: '13.5px', color: 'var(--text-main)' }}>{o.fornecedorRazaoSocial}</div>
+                        <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '2px' }}>Garantia: {o.garantiaMeses} meses</div>
+                      </td>
+                      <td style={{ padding: '14px 16px', textAlign: 'center' }}>{getStatusBadge(o.status)}</td>
+                      <td style={{ padding: '14px 16px', textAlign: 'center', fontSize: '13px' }}>
+                        <div style={{ fontWeight: 600 }}>{o.prazoExecucaoDias} dias</div>
+                        {o.previsaoTermino && <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Até {new Date(o.previsaoTermino).toLocaleDateString('pt-BR')}</div>}
+                      </td>
+                      <td style={{ padding: '14px 16px', textAlign: 'right' }}><div style={{ fontWeight: 900, fontSize: '15px', color: '#16a34a' }}>R$ {o.valorTotal.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</div></td>
+                      <td style={{ padding: '14px 16px', textAlign: 'center' }}>
+                        <button onClick={(e) => abrirPdf(o.id, e)} className="btn btn-secondary" style={{ padding: '6px 12px', fontSize: '12px', display: 'inline-flex', alignItems: 'center', gap: '6px' }} title="Imprimir Ordem de Serviço PDF Oficial (ProSyst)"><Printer size={14} /><span>Imprimir PDF</span></button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <div className="mobile-card-view" style={{ padding: '12px' }}>
               {ordensFiltradas.map((o) => (
-                <tr
-                  key={o.id}
-                  style={{ borderBottom: '1px solid var(--border)', transition: 'background-color 0.15s' }}
-                >
-                  <td style={{ padding: '14px 16px' }}>
-                    <div style={{ fontWeight: 800, color: 'var(--blue-primary)', fontSize: '14px' }}>
-                      {o.numero}
+                <div key={o.id} style={{ border: '1px solid var(--border)', borderRadius: '12px', padding: '14px', background: '#fff' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: '8px', alignItems: 'flex-start' }}>
+                    <div>
+                      <div style={{ fontWeight: 800, color: 'var(--blue-primary)' }}>{o.numero}</div>
+                      <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>{o.cotacaoNumero} • {o.cotacaoTitulo}</div>
                     </div>
-                    <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '2px' }}>
-                      Criada em: {new Date(o.dataCriacao).toLocaleDateString('pt-BR')}
-                    </div>
-                  </td>
-                  <td style={{ padding: '14px 16px' }}>
-                    <div style={{ fontWeight: 700, fontSize: '13px', color: 'var(--text-main)' }}>
-                      {o.cotacaoNumero}
-                    </div>
-                    <div style={{ fontSize: '11.5px', color: 'var(--text-muted)', marginTop: '2px' }}>
-                      {o.cotacaoTitulo}
-                    </div>
-                  </td>
-                  <td style={{ padding: '14px 16px' }}>
-                    <div style={{ fontWeight: 700, fontSize: '13.5px', color: 'var(--text-main)' }}>
-                      {o.fornecedorRazaoSocial}
-                    </div>
-                    <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '2px' }}>
-                      Garantia: {o.garantiaMeses} meses
-                    </div>
-                  </td>
-                  <td style={{ padding: '14px 16px', textAlign: 'center' }}>
                     {getStatusBadge(o.status)}
-                  </td>
-                  <td style={{ padding: '14px 16px', textAlign: 'center', fontSize: '13px' }}>
-                    <div style={{ fontWeight: 600 }}>{o.prazoExecucaoDias} dias</div>
-                    {o.previsaoTermino && (
-                      <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
-                        Até {new Date(o.previsaoTermino).toLocaleDateString('pt-BR')}
-                      </div>
-                    )}
-                  </td>
-                  <td style={{ padding: '14px 16px', textAlign: 'right' }}>
-                    <div style={{ fontWeight: 900, fontSize: '15px', color: '#16a34a' }}>
-                      R$ {o.valorTotal.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
-                    </div>
-                  </td>
-                  <td style={{ padding: '14px 16px', textAlign: 'center' }}>
-                    <button
-                      onClick={(e) => abrirPdf(o.id, e)}
-                      className="btn btn-secondary"
-                      style={{ padding: '6px 12px', fontSize: '12px', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
-                      title="Imprimir Ordem de Serviço PDF Oficial (ProSyst)"
-                    >
-                      <Printer size={14} />
-                      <span>Imprimir PDF</span>
-                    </button>
-                  </td>
-                </tr>
+                  </div>
+                  <div style={{ fontWeight: 700, marginTop: '10px', color: 'var(--text-main)' }}>{o.fornecedorRazaoSocial}</div>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginTop: '10px', fontSize: '13px' }}>
+                    <div><span style={{ color: 'var(--text-muted)' }}>Execução:</span> <strong>{o.prazoExecucaoDias} dias</strong></div>
+                    <div><span style={{ color: 'var(--text-muted)' }}>Valor:</span> <strong style={{ color: '#16a34a' }}>R$ {o.valorTotal.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</strong></div>
+                  </div>
+                  <button onClick={(e) => abrirPdf(o.id, e)} className="btn btn-secondary" style={{ width: '100%', marginTop: '12px', minHeight: '42px' }}><Printer size={14} /> Imprimir PDF</button>
+                </div>
               ))}
-            </tbody>
-          </table>
+            </div>
+          </>
         )}
       </div>
     </div>

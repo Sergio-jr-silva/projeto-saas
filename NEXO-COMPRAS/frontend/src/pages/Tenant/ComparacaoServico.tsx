@@ -158,7 +158,7 @@ export const ComparacaoServicoPage: React.FC = () => {
       </div>
 
       {/* MATRIZ COMPARATIVA LADO A LADO */}
-      <div style={{ display: 'grid', gridTemplateColumns: `repeat(${data.propostas.length}, minmax(320px, 1fr))`, gap: '20px', alignItems: 'stretch' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: `repeat(${data.propostas.length}, minmax(min(100%, 320px), 1fr))`, gap: '20px', alignItems: 'stretch' }}>
         {data.propostas.map((prop, index) => {
           const isPrimeiroLugar = index === 0;
           return (

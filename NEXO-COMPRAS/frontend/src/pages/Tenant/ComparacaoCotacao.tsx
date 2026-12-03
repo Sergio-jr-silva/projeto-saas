@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { api } from '../../services/api';
+import { useAuth } from '../../contexts/AuthContext';
 import { ComparativoCotacao, ComparacaoFornecedor, ComparacaoItem } from '../../types';
 import {
   ArrowLeft,
@@ -16,8 +17,15 @@ import {
 } from 'lucide-react';
 
 export const ComparacaoCotacaoPage: React.FC = () => {
-  const { id } = useParams<{ id: string }>();
+  const { id, slug } = useParams<{ id: string; slug?: string }>();
   const navigate = useNavigate();
+  const { tenant, user } = useAuth();
+  const activeSlug = slug || tenant?.slug;
+  const tenantPath = (path: string) => {
+    const clean = path.startsWith('/') ? path : `/${path}`;
+    const isPlatform = user?.perfil === 'PlatformAdmin' || user?.perfil === 'AdministradorGeral';
+    return !isPlatform && activeSlug ? `/${activeSlug}${clean}` : clean;
+  };
 
   const [comparativo, setComparativo] = useState<ComparativoCotacao | null>(null);
   const [loading, setLoading] = useState(true);
@@ -25,6 +33,8 @@ export const ComparacaoCotacaoPage: React.FC = () => {
   const [observacaoAprovacao, setObservacaoAprovacao] = useState('');
   const [showModalAprovar, setShowModalAprovar] = useState(false);
   const [aprovando, setAprovando] = useState(false);
+  const [aplicandoRecomendacao, setAplicandoRecomendacao] = useState(false);
+  const [feedbackRecomendacao, setFeedbackRecomendacao] = useState<{ tipo: 'erro' | 'sucesso'; texto: string } | null>(null);
 
   const carregarComparativo = async () => {
     if (!id) return;
@@ -48,8 +58,8 @@ export const ComparacaoCotacaoPage: React.FC = () => {
         setEscolhas(defaultEscolhas);
       }
     } catch (err: any) {
-      alert('Erro ao carregar comparativo: ' + err.message);
-      navigate('/cotacoes');
+      setFeedbackRecomendacao({ tipo: 'erro', texto: 'Erro ao carregar comparativo: ' + (err.message || 'tente novamente.') });
+      navigate(tenantPath('/cotacoes'));
     } finally {
       setLoading(false);
     }
@@ -59,9 +69,34 @@ export const ComparacaoCotacaoPage: React.FC = () => {
     carregarComparativo();
   }, [id]);
 
-  const aplicarRecomendacao = () => {
-    if (comparativo?.recomendacao?.escolhas) {
-      setEscolhas(comparativo.recomendacao.escolhas);
+  const aplicarRecomendacao = async () => {
+    if (!id || !comparativo?.recomendacao || aplicandoRecomendacao) return;
+    if (!comparativo.temPropostas || comparativo.fornecedores.length === 0) {
+      setFeedbackRecomendacao({ tipo: 'erro', texto: 'Não há propostas recebidas para aplicar a recomendação.' });
+      return;
+    }
+
+    setAplicandoRecomendacao(true);
+    setFeedbackRecomendacao(null);
+    try {
+      const res = await api.post<{ escolhas?: Record<string, string>; recomendacao?: { escolhas?: Record<string, string> } }>(
+        `/cotacoes/${id}/aplicar-recomendacao`,
+        {}
+      );
+      const novasEscolhas = res?.escolhas || res?.recomendacao?.escolhas || comparativo.recomendacao.escolhas;
+      if (novasEscolhas && Object.keys(novasEscolhas).length > 0) {
+        setEscolhas(novasEscolhas);
+      }
+      setFeedbackRecomendacao({ tipo: 'sucesso', texto: 'Recomendação aplicada com sucesso. Revise as escolhas antes de aprovar.' });
+      await carregarComparativo();
+    } catch (err: any) {
+      const status = err?.status || err?.response?.status;
+      const mensagem = status === 403
+        ? 'Você não tem permissão para aplicar esta recomendação.'
+        : (err?.message || 'Não foi possível aplicar a recomendação. Verifique sua conexão e tente novamente.');
+      setFeedbackRecomendacao({ tipo: 'erro', texto: mensagem });
+    } finally {
+      setAplicandoRecomendacao(false);
     }
   };
 
@@ -112,23 +147,28 @@ export const ComparacaoCotacaoPage: React.FC = () => {
 
   const handleAprovar = async () => {
     if (Object.keys(escolhas).length === 0) {
-      alert('Selecione pelo menos um fornecedor para os itens da cotação.');
+      setFeedbackRecomendacao({ tipo: 'erro', texto: 'Selecione pelo menos um fornecedor para os itens da cotação.' });
       return;
     }
 
     setAprovando(true);
+    setFeedbackRecomendacao(null);
     try {
       await api.post(`/cotacoes/${id}/aprovar`, {
         escolhas,
         observacao: observacaoAprovacao.trim() || 'Aprovação baseada no comparativo de custo efetivo da proposta campeã.',
       });
-      alert('Cotação aprovada com sucesso! O Pedido de Compra Oficial foi gerado com número sequencial e está pronto para envio ao fornecedor.');
-      navigate('/pedidos');
+      setShowModalAprovar(false);
+      setFeedbackRecomendacao({ tipo: 'sucesso', texto: 'Cotação aprovada com sucesso. Pedido de compra gerado.' });
+      navigate(tenantPath('/pedidos'));
     } catch (err: any) {
-      alert('Erro ao aprovar cotação: ' + err.message);
+      const status = err?.status || err?.response?.status;
+      const mensagem = status === 403
+        ? 'Você não tem permissão para aprovar esta cotação.'
+        : (err?.message || 'Erro ao aprovar cotação. Verifique sua conexão e tente novamente.');
+      setFeedbackRecomendacao({ tipo: 'erro', texto: mensagem });
     } finally {
       setAprovando(false);
-      setShowModalAprovar(false);
     }
   };
 
@@ -140,7 +180,7 @@ export const ComparacaoCotacaoPage: React.FC = () => {
     <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', flexWrap: 'wrap', gap: '12px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-          <button onClick={() => navigate(`/cotacoes/${id}`)} className="btn btn-secondary" style={{ padding: '8px 12px' }}>
+          <button onClick={() => navigate(tenantPath(`/cotacoes/${id}`))} className="btn btn-secondary" style={{ padding: '8px 12px' }}>
             <ArrowLeft size={16} /> Voltar à Cotação
           </button>
           <div>
@@ -198,6 +238,25 @@ export const ComparacaoCotacaoPage: React.FC = () => {
       </div>
 
       {/* CARD DE RECOMENDAÇÃO INTELIGENTE (FASE 5) */}
+      {feedbackRecomendacao && (
+        <div
+          role="status"
+          aria-live="polite"
+          style={{
+            marginBottom: '16px',
+            padding: '12px 14px',
+            borderRadius: '8px',
+            border: `1px solid ${feedbackRecomendacao.tipo === 'erro' ? '#fecaca' : '#bbf7d0'}`,
+            background: feedbackRecomendacao.tipo === 'erro' ? '#fef2f2' : '#f0fdf4',
+            color: feedbackRecomendacao.tipo === 'erro' ? '#991b1b' : '#166534',
+            fontSize: '13.5px',
+            fontWeight: 600
+          }}
+        >
+          {feedbackRecomendacao.texto}
+        </div>
+      )}
+
       {comparativo.recomendacao && (
         <div
           className="card"
@@ -209,7 +268,7 @@ export const ComparacaoCotacaoPage: React.FC = () => {
           }}
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
-            <div style={{ display: 'flex', alignItems: 'flex-start', gap: '14px' }}>
+            <div style={{ display: 'flex', alignItems: 'flex-start', gap: '14px', flex: '1 1 280px' }}>
               <div
                 style={{
                   width: '42px',
@@ -226,7 +285,7 @@ export const ComparacaoCotacaoPage: React.FC = () => {
                 <Sparkles size={22} />
               </div>
               <div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                   <h3 style={{ fontSize: '16px', fontWeight: 800, color: 'var(--text-main)' }}>
                     Recomendação de Compra Inteligente
                   </h3>
@@ -240,8 +299,13 @@ export const ComparacaoCotacaoPage: React.FC = () => {
               </div>
             </div>
 
-            <button onClick={aplicarRecomendacao} className="btn btn-primary" style={{ height: '40px' }}>
-              <Award size={16} /> Aplicar Esta Recomendação
+            <button
+              onClick={aplicarRecomendacao}
+              className="btn btn-primary"
+              disabled={aplicandoRecomendacao || comparativo.status === 'Aprovada' || comparativo.status === 'Cancelada' || !comparativo.temPropostas}
+              style={{ minHeight: '44px', flex: '1 1 220px' }}
+            >
+              <Award size={16} /> {aplicandoRecomendacao ? 'Aplicando recomendação...' : 'Aplicar Esta Recomendação'}
             </button>
           </div>
         </div>
@@ -257,7 +321,7 @@ export const ComparacaoCotacaoPage: React.FC = () => {
           <p style={{ fontSize: '14px', color: 'var(--text-muted)', maxWidth: '600px', margin: '0 auto 20px' }}>
             Nenhum fornecedor participante enviou proposta para esta cotação até o momento. Para comparar preços, os fornecedores convidados devem acessar o link seguro com o código de validação e preencher os valores no Portal do Fornecedor.
           </p>
-          <button onClick={() => navigate(`/cotacoes/${id}`)} className="btn btn-primary" style={{ padding: '10px 20px' }}>
+          <button onClick={() => navigate(tenantPath(`/cotacoes/${id}`))} className="btn btn-primary" style={{ padding: '10px 20px' }}>
             📋 Ver Links de Acesso dos Fornecedores
           </button>
         </div>

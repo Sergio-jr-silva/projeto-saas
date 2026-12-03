@@ -56,6 +56,7 @@ public class NexoDbContext : DbContext
     public DbSet<HistoricoComercialTenant> HistoricosComerciaisTenant => Set<HistoricoComercialTenant>();
     public DbSet<TransacaoPagamento> TransacoesPagamento => Set<TransacaoPagamento>();
     public DbSet<SolicitacaoAlteracaoPlano> SolicitacoesAlteracaoPlano => Set<SolicitacaoAlteracaoPlano>();
+    public DbSet<LeadComercial> LeadsComerciais => Set<LeadComercial>();
 
     /// <summary>Tabelas que possuem tenant_id (usadas para RLS na migration e nos testes).</summary>
     public static readonly string[] TenantTables =
@@ -90,6 +91,22 @@ public class NexoDbContext : DbContext
             e.Property(x => x.DescontoComercial).HasPrecision(12, 2);
             e.Property(x => x.AjusteManual).HasPrecision(12, 2);
             e.Property(x => x.MensalidadeFinal).HasPrecision(12, 2);
+        });
+        b.Entity<LeadComercial>(e =>
+        {
+            e.ToTable("LeadsComerciais");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Nome).HasMaxLength(150).IsRequired();
+            e.Property(x => x.Empresa).HasMaxLength(200).IsRequired();
+            e.Property(x => x.WhatsApp).HasMaxLength(20).IsRequired();
+            e.Property(x => x.Segmento).HasMaxLength(100).IsRequired();
+            e.Property(x => x.Cidade).HasMaxLength(120).IsRequired();
+            e.Property(x => x.Dificuldade).HasMaxLength(180).IsRequired();
+            e.Property(x => x.Origem).HasMaxLength(50).IsRequired();
+            e.Property(x => x.ConsentimentoLgpd).IsRequired();
+            e.Property(x => x.CriadoEmUtc).HasColumnType("timestamp with time zone").IsRequired();
+            e.HasIndex(x => x.CriadoEmUtc);
+            e.HasIndex(x => x.WhatsApp);
         });
         b.Entity<Plano>(e => { e.Property(x => x.Nome).HasMaxLength(60); e.Property(x => x.Mensalidade).HasPrecision(12, 2); e.Property(x => x.PrecoAnual).HasPrecision(12, 2); });
         b.Entity<Assinatura>(e => { e.Property(x => x.Valor).HasPrecision(12, 2); e.HasIndex(x => x.TenantId); });
@@ -143,6 +160,7 @@ public class NexoDbContext : DbContext
             e.Property(x => x.Descricao).HasMaxLength(255).IsRequired();
             e.Property(x => x.CodigoErp).HasMaxLength(100);
             e.Property(x => x.PrecoVenda).HasPrecision(15, 4);
+            e.Property(x => x.PrecoAnterior).HasPrecision(18, 2).HasDefaultValue(0m);
             e.Property(x => x.CustoAtual).HasPrecision(15, 4);
             e.Property(x => x.UltimoCusto).HasPrecision(15, 4);
             e.Property(x => x.EstoqueCritico).HasPrecision(15, 3); e.Property(x => x.EstoqueAtual).HasPrecision(15, 3);

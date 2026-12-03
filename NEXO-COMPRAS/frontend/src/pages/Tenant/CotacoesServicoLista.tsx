@@ -238,98 +238,79 @@ export const CotacoesServicoLista: React.FC = () => {
             </button>
           </div>
         ) : (
-          <table className="table" style={{ width: '100%', borderCollapse: 'collapse' }}>
-            <thead>
-              <tr style={{ background: '#f8fafc', borderBottom: '1px solid var(--border)' }}>
-                <th style={{ padding: '12px 16px', textAlign: 'left', fontSize: '12px', fontWeight: 700, color: 'var(--text-muted)' }}>NÚMERO / TÍTULO</th>
-                <th style={{ padding: '12px 16px', textAlign: 'left', fontSize: '12px', fontWeight: 700, color: 'var(--text-muted)' }}>CATEGORIA</th>
-                <th style={{ padding: '12px 16px', textAlign: 'center', fontSize: '12px', fontWeight: 700, color: 'var(--text-muted)' }}>STATUS</th>
-                <th style={{ padding: '12px 16px', textAlign: 'center', fontSize: '12px', fontWeight: 700, color: 'var(--text-muted)' }}>PRAZO LIMITE</th>
-                <th style={{ padding: '12px 16px', textAlign: 'center', fontSize: '12px', fontWeight: 700, color: 'var(--text-muted)' }}>PROPOSTAS</th>
-                <th style={{ padding: '12px 16px', textAlign: 'right', fontSize: '12px', fontWeight: 700, color: 'var(--text-muted)' }}>VALOR TOTAL</th>
-                <th style={{ padding: '12px 16px', textAlign: 'center', fontSize: '12px', fontWeight: 700, color: 'var(--text-muted)' }}>AÇÕES</th>
-              </tr>
-            </thead>
-            <tbody>
+          <>
+            <div className="table-container desktop-table-view">
+              <table className="table" style={{ width: '100%', borderCollapse: 'collapse' }}>
+                <thead>
+                  <tr style={{ background: '#f8fafc', borderBottom: '1px solid var(--border)' }}>
+                    <th style={{ padding: '12px 16px', textAlign: 'left', fontSize: '12px', fontWeight: 700, color: 'var(--text-muted)' }}>NÚMERO / TÍTULO</th>
+                    <th style={{ padding: '12px 16px', textAlign: 'left', fontSize: '12px', fontWeight: 700, color: 'var(--text-muted)' }}>CATEGORIA</th>
+                    <th style={{ padding: '12px 16px', textAlign: 'center', fontSize: '12px', fontWeight: 700, color: 'var(--text-muted)' }}>STATUS</th>
+                    <th style={{ padding: '12px 16px', textAlign: 'center', fontSize: '12px', fontWeight: 700, color: 'var(--text-muted)' }}>PRAZO LIMITE</th>
+                    <th style={{ padding: '12px 16px', textAlign: 'center', fontSize: '12px', fontWeight: 700, color: 'var(--text-muted)' }}>PROPOSTAS</th>
+                    <th style={{ padding: '12px 16px', textAlign: 'right', fontSize: '12px', fontWeight: 700, color: 'var(--text-muted)' }}>VALOR TOTAL</th>
+                    <th style={{ padding: '12px 16px', textAlign: 'center', fontSize: '12px', fontWeight: 700, color: 'var(--text-muted)' }}>AÇÕES</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {listaSegura.map((c) => (
+                    <tr key={c.id} onClick={() => navigate(`/servicos/${c.id}`)} style={{ cursor: 'pointer', borderBottom: '1px solid var(--border)', transition: 'background-color 0.15s' }} onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = '#f8fafc')} onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = 'transparent')}>
+                      <td style={{ padding: '14px 16px' }}>
+                        <div style={{ fontWeight: 700, color: 'var(--blue-primary)', fontSize: '14px' }}>{c.numero}</div>
+                        <div style={{ fontWeight: 600, color: 'var(--text-main)', fontSize: '13.5px', marginTop: '2px' }}>{c.titulo}</div>
+                        <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '2px' }}>{c.qtdAtividades} atividade(s) • Responsável: {c.responsavelNome}</div>
+                      </td>
+                      <td style={{ padding: '14px 16px' }}>
+                        <span style={{ fontSize: '12.5px', fontWeight: 600, color: 'var(--text-main)' }}>{c.categoria}</span>
+                        <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Prioridade: {c.prioridade}</div>
+                      </td>
+                      <td style={{ padding: '14px 16px', textAlign: 'center' }}>{getStatusBadge(c.status)}</td>
+                      <td style={{ padding: '14px 16px', textAlign: 'center', fontSize: '13px' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px' }}><Calendar size={13} color="var(--text-muted)" /><span>{new Date(c.dataLimiteResposta).toLocaleDateString('pt-BR')}</span></div>
+                      </td>
+                      <td style={{ padding: '14px 16px', textAlign: 'center' }}>
+                        <div style={{ fontWeight: 700, fontSize: '13.5px', color: c.qtdPropostas > 0 ? '#16a34a' : 'var(--text-muted)' }}>{c.qtdPropostas} / {c.qtdFornecedores}</div>
+                        <div style={{ fontSize: '10.5px', color: 'var(--text-muted)' }}>{c.qtdPropostas > 0 ? 'propostas recebidas' : 'aguardando propostas'}</div>
+                      </td>
+                      <td style={{ padding: '14px 16px', textAlign: 'right' }}>
+                        <div style={{ fontWeight: 800, fontSize: '14px', color: c.totalContratado > 0 ? '#16a34a' : 'var(--text-main)' }}>R$ {(c.totalContratado > 0 ? c.totalContratado : c.totalEstimado).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</div>
+                        {c.fornecedorVencedorNome && <div style={{ fontSize: '11px', color: '#16a34a', fontWeight: 600 }}>Vencedor: {c.fornecedorVencedorNome}</div>}
+                      </td>
+                      <td style={{ padding: '14px 16px', textAlign: 'center' }} onClick={(e) => e.stopPropagation()}>
+                        <div style={{ display: 'flex', gap: '8px', justifyContent: 'center', flexWrap: 'wrap' }}>
+                          <button title="Imprimir Especificação PDF (ProSyst)" className="btn btn-secondary" style={{ padding: '6px 10px', fontSize: '12px' }} onClick={(e) => abrirPdf(c.id, e)}><Printer size={14} /></button>
+                          <button title="Ver Detalhes da Cotação" className="btn btn-primary" style={{ padding: '6px 12px', fontSize: '12px', display: 'flex', alignItems: 'center', gap: '4px' }} onClick={() => navigate(`/servicos/${c.id}`)}><span>Abrir</span><ChevronRight size={13} /></button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <div className="mobile-card-view" style={{ padding: '12px' }}>
               {listaSegura.map((c) => (
-                <tr
-                  key={c.id}
-                  onClick={() => navigate(`/servicos/${c.id}`)}
-                  style={{ cursor: 'pointer', borderBottom: '1px solid var(--border)', transition: 'background-color 0.15s' }}
-                  onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = '#f8fafc')}
-                  onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = 'transparent')}
-                >
-                  <td style={{ padding: '14px 16px' }}>
-                    <div style={{ fontWeight: 700, color: 'var(--blue-primary)', fontSize: '14px' }}>
-                      {c.numero}
+                <div key={c.id} style={{ border: '1px solid var(--border)', borderRadius: '12px', padding: '14px', background: '#fff' }} onClick={() => navigate(`/servicos/${c.id}`)}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: '8px', alignItems: 'flex-start' }}>
+                    <div>
+                      <div style={{ fontWeight: 800, color: 'var(--blue-primary)' }}>{c.numero}</div>
+                      <div style={{ fontWeight: 700, color: 'var(--text-main)', marginTop: '2px' }}>{c.titulo}</div>
                     </div>
-                    <div style={{ fontWeight: 600, color: 'var(--text-main)', fontSize: '13.5px', marginTop: '2px' }}>
-                      {c.titulo}
-                    </div>
-                    <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '2px' }}>
-                      {c.qtdAtividades} atividade(s) • Responsável: {c.responsavelNome}
-                    </div>
-                  </td>
-                  <td style={{ padding: '14px 16px' }}>
-                    <span style={{ fontSize: '12.5px', fontWeight: 600, color: 'var(--text-main)' }}>
-                      {c.categoria}
-                    </span>
-                    <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
-                      Prioridade: {c.prioridade}
-                    </div>
-                  </td>
-                  <td style={{ padding: '14px 16px', textAlign: 'center' }}>
                     {getStatusBadge(c.status)}
-                  </td>
-                  <td style={{ padding: '14px 16px', textAlign: 'center', fontSize: '13px' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px' }}>
-                      <Calendar size={13} color="var(--text-muted)" />
-                      <span>{new Date(c.dataLimiteResposta).toLocaleDateString('pt-BR')}</span>
-                    </div>
-                  </td>
-                  <td style={{ padding: '14px 16px', textAlign: 'center' }}>
-                    <div style={{ fontWeight: 700, fontSize: '13.5px', color: c.qtdPropostas > 0 ? '#16a34a' : 'var(--text-muted)' }}>
-                      {c.qtdPropostas} / {c.qtdFornecedores}
-                    </div>
-                    <div style={{ fontSize: '10.5px', color: 'var(--text-muted)' }}>
-                      {c.qtdPropostas > 0 ? 'propostas recebidas' : 'aguardando propostas'}
-                    </div>
-                  </td>
-                  <td style={{ padding: '14px 16px', textAlign: 'right' }}>
-                    <div style={{ fontWeight: 800, fontSize: '14px', color: c.totalContratado > 0 ? '#16a34a' : 'var(--text-main)' }}>
-                      R$ {(c.totalContratado > 0 ? c.totalContratado : c.totalEstimado).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
-                    </div>
-                    {c.fornecedorVencedorNome && (
-                      <div style={{ fontSize: '11px', color: '#16a34a', fontWeight: 600 }}>
-                        Vencedor: {c.fornecedorVencedorNome}
-                      </div>
-                    )}
-                  </td>
-                  <td style={{ padding: '14px 16px', textAlign: 'center' }} onClick={(e) => e.stopPropagation()}>
-                    <div style={{ display: 'flex', gap: '8px', justifyContent: 'center' }}>
-                      <button
-                        title="Imprimir Especificação PDF (ProSyst)"
-                        className="btn btn-secondary"
-                        style={{ padding: '6px 10px', fontSize: '12px' }}
-                        onClick={(e) => abrirPdf(c.id, e)}
-                      >
-                        <Printer size={14} />
-                      </button>
-                      <button
-                        title="Ver Detalhes da Cotação"
-                        className="btn btn-primary"
-                        style={{ padding: '6px 12px', fontSize: '12px', display: 'flex', alignItems: 'center', gap: '4px' }}
-                        onClick={() => navigate(`/servicos/${c.id}`)}
-                      >
-                        <span>Abrir</span>
-                        <ChevronRight size={13} />
-                      </button>
-                    </div>
-                  </td>
-                </tr>
+                  </div>
+                  <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '8px' }}>{c.categoria} • Prioridade {c.prioridade}</div>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginTop: '10px', fontSize: '13px' }}>
+                    <div><span style={{ color: 'var(--text-muted)' }}>Prazo:</span> <strong>{new Date(c.dataLimiteResposta).toLocaleDateString('pt-BR')}</strong></div>
+                    <div><span style={{ color: 'var(--text-muted)' }}>Propostas:</span> <strong>{c.qtdPropostas}/{c.qtdFornecedores}</strong></div>
+                    <div style={{ gridColumn: 'span 2' }}><span style={{ color: 'var(--text-muted)' }}>Valor:</span> <strong style={{ color: c.totalContratado > 0 ? '#16a34a' : 'var(--text-main)' }}>R$ {(c.totalContratado > 0 ? c.totalContratado : c.totalEstimado).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</strong></div>
+                  </div>
+                  <div style={{ display: 'flex', gap: '8px', marginTop: '12px' }} onClick={(e) => e.stopPropagation()}>
+                    <button className="btn btn-secondary" style={{ flex: 1, minHeight: '42px' }} onClick={(e) => abrirPdf(c.id, e)}><Printer size={14} /> PDF</button>
+                    <button className="btn btn-primary" style={{ flex: 1, minHeight: '42px' }} onClick={() => navigate(`/servicos/${c.id}`)}>Abrir</button>
+                  </div>
+                </div>
               ))}
-            </tbody>
-          </table>
+            </div>
+          </>
         )}
       </div>
     </div>

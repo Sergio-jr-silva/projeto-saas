@@ -1,1 +1,1 @@
-window.NEXO_LEAD_ENDPOINT = ""; // Configure somente com o endpoint de captação aprovado.
+window.NEXO_LEAD_ENDPOINT = "/api/leads"; // Endpoint de captação de leads da API

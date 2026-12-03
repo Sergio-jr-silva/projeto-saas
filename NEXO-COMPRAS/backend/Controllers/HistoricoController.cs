@@ -28,10 +28,13 @@ public class HistoricoController : ControllerBase
         [FromQuery] DateTime? dataFim,
         [FromQuery] string? busca)
     {
+        if (!_tenant.CurrentTenantId.HasValue) return Forbid();
+        var tenantId = _tenant.CurrentTenantId.Value;
         var q = _db.HistoricoPrecos
             .Include(h => h.Produto)
             .Include(h => h.Fornecedor)
             .AsNoTracking()
+            .Where(h => h.TenantId == tenantId)
             .AsQueryable();
 
         if (produtoId.HasValue)
@@ -82,12 +85,14 @@ public class HistoricoController : ControllerBase
     [HttpGet("evolucao/{produtoId:guid}")]
     public async Task<IActionResult> EvolucaoPreco(Guid produtoId)
     {
-        var produto = await _db.Produtos.FindAsync(produtoId);
+        if (!_tenant.CurrentTenantId.HasValue) return Forbid();
+        var tenantId = _tenant.CurrentTenantId.Value;
+        var produto = await _db.Produtos.FirstOrDefaultAsync(p => p.Id == produtoId && p.TenantId == tenantId);
         if (produto == null) return NotFound(new { erro = "Produto não encontrado." });
 
         var pontos = await _db.HistoricoPrecos
             .Include(h => h.Fornecedor)
-            .Where(h => h.ProdutoId == produtoId)
+            .Where(h => h.ProdutoId == produtoId && h.TenantId == tenantId)
             .OrderBy(h => h.Data)
             .Select(h => new
             {
@@ -109,9 +114,11 @@ public class HistoricoController : ControllerBase
     [HttpGet("indicadores")]
     public async Task<IActionResult> IndicadoresCompras()
     {
+        if (!_tenant.CurrentTenantId.HasValue) return Forbid();
+        var tenantId = _tenant.CurrentTenantId.Value;
         var pedidos = await _db.PedidosCompra
             .Include(p => p.Fornecedor)
-            .Where(p => p.Status != "Cancelado")
+            .Where(p => p.TenantId == tenantId && p.Status != "Cancelado")
             .ToListAsync();
 
         var totalComprado = pedidos.Sum(p => p.ValorTotal);
@@ -119,7 +126,7 @@ public class HistoricoController : ControllerBase
         var pedidosRecebidos = pedidos.Count(p => p.Status == "Recebido");
 
         var cotacoesAprovadas = await _db.Cotacoes
-            .Where(c => c.Status == "Aprovada")
+            .Where(c => c.TenantId == tenantId && c.Status == "Aprovada")
             .ToListAsync();
 
         var economiaRealizada = cotacoesAprovadas.Sum(c => c.EconomiaRealizada);
@@ -158,10 +165,12 @@ public class HistoricoController : ControllerBase
     [HttpGet("comparativo-pedidos")]
     public async Task<IActionResult> ComparativoPedidos([FromQuery] Guid? produtoId, [FromQuery] string? busca)
     {
+        if (!_tenant.CurrentTenantId.HasValue) return Forbid();
+        var tenantId = _tenant.CurrentTenantId.Value;
         var qPedidos = _db.PedidosCompra
             .Include(p => p.Fornecedor)
             .Include(p => p.Itens)
-            .Where(p => p.Status != "Cancelado")
+            .Where(p => p.TenantId == tenantId && p.Status != "Cancelado")
             .AsNoTracking()
             .AsQueryable();
 

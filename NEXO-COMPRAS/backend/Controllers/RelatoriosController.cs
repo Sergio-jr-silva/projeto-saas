@@ -737,7 +737,8 @@ public class RelatoriosController : ControllerBase
     [HttpPost("os/{id:guid}/apontar-custos")]
     public async Task<IActionResult> ApontarCustosOs(Guid id, [FromBody] ApontarCustosOsRequest r)
     {
-        var os = await _db.OrdensServico.FirstOrDefaultAsync(x => x.Id == id);
+        if (!_tenant.CurrentTenantId.HasValue) return Forbid();
+        var os = await _db.OrdensServico.FirstOrDefaultAsync(x => x.Id == id && x.TenantId == _tenant.CurrentTenantId.Value);
         if (os == null) return NotFound(new { erro = "Ordem de Serviço não encontrada." });
 
         if (r.CustoRealMaoDeObra >= 0) os.CustoRealMaoDeObra = r.CustoRealMaoDeObra;
@@ -796,6 +797,8 @@ public class RelatoriosController : ControllerBase
     [HttpGet("cotacoes-mapa")]
     public async Task<IActionResult> RelatorioCotacoesMapa([FromQuery] Guid? cotacaoId)
     {
+        if (!_tenant.CurrentTenantId.HasValue) return Forbid();
+        var tenantId = _tenant.CurrentTenantId.Value;
         Cotacao? c = null;
         if (cotacaoId.HasValue)
         {
@@ -804,7 +807,7 @@ public class RelatoriosController : ControllerBase
                 .Include(x => x.Fornecedores).ThenInclude(f => f.Fornecedor)
                 .Include(x => x.Fornecedores).ThenInclude(f => f.Resposta).ThenInclude(r => r!.Itens)
                 .AsNoTracking()
-                .FirstOrDefaultAsync(x => x.Id == cotacaoId.Value);
+                .FirstOrDefaultAsync(x => x.Id == cotacaoId.Value && x.TenantId == tenantId);
         }
         else
         {
@@ -813,9 +816,13 @@ public class RelatoriosController : ControllerBase
                 .Include(x => x.Fornecedores).ThenInclude(f => f.Fornecedor)
                 .Include(x => x.Fornecedores).ThenInclude(f => f.Resposta).ThenInclude(r => r!.Itens)
                 .AsNoTracking()
+                .Where(x => x.TenantId == tenantId)
                 .OrderByDescending(x => x.DataCriacao)
                 .FirstOrDefaultAsync();
         }
+
+        if (c == null && cotacaoId.HasValue)
+            return NotFound(new { erro = "Cotação não encontrada." });
 
         if (c == null)
             return Ok(new { vazio = true, mensagem = "Nenhuma cotação encontrada para mapa comparativo." });
@@ -1139,16 +1146,17 @@ public class RelatoriosController : ControllerBase
     [HttpPost("pedidos/{pedidoId:guid}/itens/{itemId:guid}/receber")]
     public async Task<IActionResult> ReceberItemPedido(Guid pedidoId, Guid itemId, [FromBody] ReceberItemPedidoRequest r)
     {
+        if (!_tenant.CurrentTenantId.HasValue) return Forbid();
         if (r.QuantidadeRecebida <= 0)
             return BadRequest(new { erro = "Quantidade a receber deve ser maior que zero." });
 
         var pedido = await _db.PedidosCompra
             .Include(p => p.Itens)
-            .FirstOrDefaultAsync(p => p.Id == pedidoId);
+            .FirstOrDefaultAsync(p => p.Id == pedidoId && p.TenantId == _tenant.CurrentTenantId.Value);
 
         if (pedido == null) return NotFound(new { erro = "Pedido não encontrado." });
 
-        var item = pedido.Itens.FirstOrDefault(i => i.Id == itemId);
+        var item = pedido.Itens.FirstOrDefault(i => i.Id == itemId && i.PedidoCompraId == pedidoId && i.TenantId == pedido.TenantId);
         if (item == null) return NotFound(new { erro = "Item do pedido não encontrado." });
 
         item.QuantidadeRecebida += r.QuantidadeRecebida;
@@ -1375,7 +1383,8 @@ public class RelatoriosController : ControllerBase
     [HttpGet("exportar-pdf")]
     public async Task<IActionResult> ExportarRelatorioPdf([FromQuery] string tipo)
     {
-        var tenant = await _db.Tenants.FirstOrDefaultAsync();
+        if (!_tenant.CurrentTenantId.HasValue) return Forbid();
+        var tenant = await _db.Tenants.FirstOrDefaultAsync(t => t.Id == _tenant.CurrentTenantId.Value);
         var titulo = tipo switch
         {
             "os-pendentes" => "Relatório de Ordens de Serviço em Aberto / Pendentes",

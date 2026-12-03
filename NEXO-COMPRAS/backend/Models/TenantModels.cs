@@ -1,5 +1,20 @@
 namespace Nexo.Api.Models;
 
+public class LeadComercial
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public string Nome { get; set; } = string.Empty;
+    public string Empresa { get; set; } = string.Empty;
+    public string WhatsApp { get; set; } = string.Empty;
+    public string Segmento { get; set; } = string.Empty;
+    public string Cidade { get; set; } = string.Empty;
+    public string Dificuldade { get; set; } = string.Empty;
+    public int? QuantidadeProdutos { get; set; }
+    public bool ConsentimentoLgpd { get; set; }
+    public string Origem { get; set; } = "landing";
+    public DateTime CriadoEmUtc { get; set; } = DateTime.UtcNow;
+}
+
 public class Tenant : BaseEntity
 {
     public string Slug { get; set; } = string.Empty;

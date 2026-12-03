@@ -111,15 +111,17 @@ public class PedidosController : ControllerBase
     [Authorize(Roles = "TenantAdmin,Buyer")]
     public async Task<IActionResult> CriarDireto([FromBody] CriarPedidoDiretoRequest r)
     {
+        if (!_tenant.CurrentTenantId.HasValue) return Forbid();
+        var tenantId = _tenant.CurrentTenantId.Value;
         if (r.Itens == null || r.Itens.Count == 0) return BadRequest(new { erro = "Selecione ao menos um produto." });
-        var forn = await _db.Fornecedores.AsNoTracking().FirstOrDefaultAsync(f => f.Id == r.FornecedorId && f.Ativo);
+        var forn = await _db.Fornecedores.AsNoTracking().FirstOrDefaultAsync(f => f.Id == r.FornecedorId && f.TenantId == tenantId && f.Ativo);
         if (forn == null) return BadRequest(new { erro = "Fornecedor não encontrado ou inativo." });
 
         var pids = r.Itens.Select(i => i.ProdutoId).Distinct().ToList();
-        var prods = await _db.Produtos.AsNoTracking().Where(p => pids.Contains(p.Id)).ToDictionaryAsync(p => p.Id);
+        var prods = await _db.Produtos.AsNoTracking().Where(p => pids.Contains(p.Id) && p.TenantId == tenantId).ToDictionaryAsync(p => p.Id);
 
         var ano = DateTime.UtcNow.Year;
-        var qtdExistente = await _db.PedidosCompra.CountAsync(p => p.Numero.StartsWith($"PED-{ano}-"));
+        var qtdExistente = await _db.PedidosCompra.CountAsync(p => p.TenantId == tenantId && p.Numero.StartsWith($"PED-{ano}-"));
         qtdExistente++;
         var numeroPedido = $"PED-{ano}-{qtdExistente:D4}";
 
@@ -198,12 +200,14 @@ public class PedidosController : ControllerBase
     [HttpGet("{id:guid}")]
     public async Task<IActionResult> ObterPorId(Guid id)
     {
+        if (!_tenant.CurrentTenantId.HasValue) return Forbid();
+        var tenantId = _tenant.CurrentTenantId.Value;
         var p = await _db.PedidosCompra
             .Include(x => x.Fornecedor)
             .Include(x => x.Cotacao)
             .Include(x => x.Itens)
                 .ThenInclude(i => i.Produto)
-            .FirstOrDefaultAsync(x => x.Id == id);
+            .FirstOrDefaultAsync(x => x.Id == id && x.TenantId == tenantId);
 
         if (p == null) return NotFound(new { erro = "Pedido de compra não encontrado." });
 
@@ -282,6 +286,8 @@ public class PedidosController : ControllerBase
     [Authorize(Roles = "TenantAdmin,Buyer")]
     public async Task<IActionResult> GerarDaCotacao(Guid cotacaoId)
     {
+        if (!_tenant.CurrentTenantId.HasValue) return Forbid();
+        var tenantId = _tenant.CurrentTenantId.Value;
         var cot = await _db.Cotacoes
             .Include(c => c.Itens)
             .Include(c => c.Fornecedores)
@@ -289,7 +295,7 @@ public class PedidosController : ControllerBase
             .Include(c => c.Fornecedores)
                 .ThenInclude(f => f.Resposta!)
                     .ThenInclude(r => r.Itens)
-            .FirstOrDefaultAsync(c => c.Id == cotacaoId);
+            .FirstOrDefaultAsync(c => c.Id == cotacaoId && c.TenantId == tenantId);
 
         if (cot == null) return NotFound(new { erro = "Cotação não encontrada." });
         if (cot.Status != "Aprovada") return BadRequest(new { erro = "A cotação precisa estar Aprovada para gerar pedidos." });
@@ -304,7 +310,7 @@ public class PedidosController : ControllerBase
 
         var pedidosCriados = new List<PedidoCompra>();
         var ano = DateTime.UtcNow.Year;
-        var qtdExistente = await _db.PedidosCompra.CountAsync(p => p.Numero.StartsWith($"PED-{ano}-"));
+        var qtdExistente = await _db.PedidosCompra.CountAsync(p => p.TenantId == tenantId && p.Numero.StartsWith($"PED-{ano}-"));
 
         var nomeUsuario = _tenant.UserName ?? "Comprador";
 
@@ -422,9 +428,11 @@ public class PedidosController : ControllerBase
     [Authorize(Roles = "TenantAdmin,Buyer")]
     public async Task<IActionResult> AtualizarStatus(Guid id, [FromBody] AtualizarStatusRequest r)
     {
+        if (!_tenant.CurrentTenantId.HasValue) return Forbid();
+        var tenantId = _tenant.CurrentTenantId.Value;
         var p = await _db.PedidosCompra
             .Include(x => x.Itens)
-            .FirstOrDefaultAsync(x => x.Id == id);
+            .FirstOrDefaultAsync(x => x.Id == id && x.TenantId == tenantId);
 
         if (p == null) return NotFound(new { erro = "Pedido de compra não encontrado." });
 
@@ -467,13 +475,13 @@ public class PedidosController : ControllerBase
             foreach (var item in p.Itens)
             {
                 var jaGravado = await _db.HistoricoPrecos
-                    .AnyAsync(h => h.ProdutoId == item.ProdutoId && h.FornecedorId == p.FornecedorId && h.Data == DateTime.UtcNow.Date && h.Valor == item.PrecoLiquidoUnit);
+                    .AnyAsync(h => h.TenantId == tenantId && h.ProdutoId == item.ProdutoId && h.FornecedorId == p.FornecedorId && h.Data == DateTime.UtcNow.Date && h.Valor == item.PrecoLiquidoUnit);
 
                 if (!jaGravado)
                 {
                     _db.HistoricoPrecos.Add(new HistoricoPreco
                     {
-                        TenantId = _tenant.CurrentTenantId!.Value,
+                        TenantId = tenantId,
                         ProdutoId = item.ProdutoId,
                         FornecedorId = p.FornecedorId,
                         Data = DateTime.UtcNow.Date,
@@ -493,24 +501,27 @@ public class PedidosController : ControllerBase
 
     [HttpGet("{id:guid}/imprimir")]
     [HttpGet("{id:guid}/pdf")]
-    [AllowAnonymous]
+    [Authorize(Roles = "TenantAdmin,Buyer,Viewer,PlatformAdmin")]
     public async Task<IActionResult> VisualizarImpressao(Guid id)
     {
+        if (_tenant.CurrentTenantId is not Guid tenantId) return Forbid();
         var p = await _db.PedidosCompra
-            .IgnoreQueryFilters()
             .Include(x => x.Fornecedor)
             .Include(x => x.Cotacao)
             .Include(x => x.Itens)
                 .ThenInclude(i => i.Produto)
-            .FirstOrDefaultAsync(x => x.Id == id);
+            .FirstOrDefaultAsync(x => x.Id == id && x.TenantId == tenantId);
 
         if (p == null) return NotFound(new { erro = "Pedido não encontrado." });
+        if (p.Fornecedor?.TenantId != tenantId || p.Cotacao?.TenantId is Guid cotacaoTenantId && cotacaoTenantId != tenantId
+            || p.Itens.Any(i => i.TenantId != tenantId || i.Produto?.TenantId != tenantId))
+            return NotFound(new { erro = "Pedido não encontrado." });
 
-        var tenantInfo = await _db.Tenants.IgnoreQueryFilters().FirstOrDefaultAsync(t => t.Id == p.TenantId);
+        var tenantInfo = await _db.Tenants.FirstOrDefaultAsync(t => t.Id == tenantId && t.Id == p.TenantId);
         Usuario? comprador = null;
         if (p.AprovadoPorId.HasValue)
         {
-            comprador = await _db.Usuarios.IgnoreQueryFilters().FirstOrDefaultAsync(u => u.Id == p.AprovadoPorId.Value);
+            comprador = await _db.Usuarios.FirstOrDefaultAsync(u => u.Id == p.AprovadoPorId.Value && u.TenantId == tenantId);
         }
 
         var html = Nexo.Api.Services.PdfDocumentService.GerarHtmlPedido(p, tenantInfo, comprador);

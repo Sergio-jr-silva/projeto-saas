@@ -315,7 +315,7 @@ export const AppLayout: React.FC = () => {
                 {user?.nome || 'Usuário'}
               </span>
               <span style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '2px', lineHeight: 1.2, whiteSpace: 'nowrap' }}>
-                {user?.email} • <strong style={{ fontWeight: 600, color: 'var(--blue-primary)' }}>{user?.perfil}</strong>
+                {user?.email}
               </span>
             </div>
             <div style={{

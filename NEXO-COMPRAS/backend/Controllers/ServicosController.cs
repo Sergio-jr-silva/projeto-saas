@@ -209,6 +209,7 @@ public class ServicosController : ControllerBase
     }
 
     [HttpPost]
+    [Authorize(Roles = "TenantAdmin,Buyer")]
     public async Task<IActionResult> Criar([FromBody] CriarCotacaoServicoRequest r)
     {
         if (string.IsNullOrWhiteSpace(r.Titulo))
@@ -217,7 +218,9 @@ public class ServicosController : ControllerBase
         if (r.Atividades == null || r.Atividades.Count == 0)
             return BadRequest(new { erro = "Informe ao menos uma atividade ou etapa do serviço." });
 
-        var tenantId = _tenant.CurrentTenantId!.Value;
+        if (_tenant.CurrentTenantId is not Guid tenantId) return Forbid();
+        if (r.FilialId.HasValue && !await _db.Filiais.AnyAsync(f => f.Id == r.FilialId.Value && f.TenantId == tenantId))
+            return BadRequest(new { erro = "A filial informada não pertence à empresa autenticada." });
         var anoAtual = DateTime.UtcNow.Year;
         var totalExistentes = await _db.CotacoesServico.IgnoreQueryFilters().CountAsync(c => c.TenantId == tenantId && c.DataCriacao.Year == anoAtual);
         var numeroFormatado = $"SRV-{anoAtual}-{(totalExistentes + 1):D4}";
@@ -327,6 +330,7 @@ public class ServicosController : ControllerBase
     }
 
     [HttpPost("{id:guid}/enviar")]
+    [Authorize(Roles = "TenantAdmin,Buyer")]
     public async Task<IActionResult> EnviarParaFornecedores(Guid id, [FromBody] EnviarCotacaoServicoRequest? request = null)
     {
         var c = await _db.CotacoesServico
@@ -504,6 +508,7 @@ public class ServicosController : ControllerBase
     }
 
     [HttpPost("{id:guid}/fornecedores")]
+    [Authorize(Roles = "TenantAdmin,Buyer")]
     public async Task<IActionResult> AdicionarFornecedor(Guid id, [FromBody] AdicionarFornecedorServicoRequest r)
     {
         var c = await _db.CotacoesServico.Include(x => x.Fornecedores).FirstOrDefaultAsync(x => x.Id == id);
@@ -671,6 +676,7 @@ public class ServicosController : ControllerBase
     }
 
     [HttpPost("{id:guid}/avaliar-proposta/{propostaId:guid}")]
+    [Authorize(Roles = "TenantAdmin,Buyer")]
     public async Task<IActionResult> AvaliarProposta(Guid id, Guid propostaId, [FromBody] AvaliarPropostaRequest r)
     {
         var p = await _db.PropostasServico
@@ -700,6 +706,7 @@ public class ServicosController : ControllerBase
     }
 
     [HttpPost("{id:guid}/aprovar")]
+    [Authorize(Roles = "TenantAdmin,Buyer")]
     public async Task<IActionResult> AprovarCotacao(Guid id, [FromBody] AprovarCotacaoServicoRequest r)
     {
         var c = await _db.CotacoesServico
@@ -848,6 +855,7 @@ public class ServicosController : ControllerBase
     }
 
     [HttpPut("ordens/{ordemId:guid}/status")]
+    [Authorize(Roles = "TenantAdmin,Buyer")]
     public async Task<IActionResult> AtualizarStatusOrdem(Guid ordemId, [FromBody] AtualizarStatusOrdemRequest r)
     {
         var o = await _db.OrdensServico.FirstOrDefaultAsync(x => x.Id == ordemId);
