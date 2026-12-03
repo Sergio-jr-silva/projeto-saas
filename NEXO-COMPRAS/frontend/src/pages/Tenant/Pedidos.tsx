@@ -50,6 +50,9 @@ export const Pedidos: React.FC = () => {
   const [pedidoSelecionado, setPedidoSelecionado] = useState<PedidoCompra | null>(null);
   const [modalDetalhes, setModalDetalhes] = useState(false);
   const [carregandoDetalhe, setCarregandoDetalhe] = useState(false);
+  const [erroLista, setErroLista] = useState<string | null>(null);
+  const [erroDetalhe, setErroDetalhe] = useState<string | null>(null);
+  const [ultimoIdDetalhe, setUltimoIdDetalhe] = useState<string | null>(null);
   const [avancandoStatus, setAvancandoStatus] = useState(false);
   const [observacaoStatus, setObservacaoStatus] = useState('');
   const [novoStatusEscolhido, setNovoStatusEscolhido] = useState('');
@@ -70,6 +73,7 @@ export const Pedidos: React.FC = () => {
   const carregarPedidos = async () => {
     try {
       setLoading(true);
+      setErroLista(null);
       const params = new URLSearchParams();
       if (filtroStatus !== 'todos') params.append('status', filtroStatus);
       if (busca) params.append('busca', busca);
@@ -78,8 +82,9 @@ export const Pedidos: React.FC = () => {
       const res = await api.get<any>(`/pedidos${qs ? `?${qs}` : ''}`);
       const lista = Array.isArray(res) ? res : (res?.itens || []);
       setPedidos(lista);
-    } catch (err) {
+    } catch (err: any) {
       console.error('Erro ao carregar pedidos:', err);
+      setErroLista(err?.message || 'Não foi possível carregar os pedidos de compra.');
     } finally {
       setLoading(false);
     }
@@ -95,14 +100,18 @@ export const Pedidos: React.FC = () => {
 
   const abrirDetalhes = async (id: string) => {
     try {
+      setUltimoIdDetalhe(id);
+      setErroDetalhe(null);
+      setPedidoSelecionado(null);
       setCarregandoDetalhe(true);
       setModalDetalhes(true);
       const res = await api.get<PedidoCompra>(`/pedidos/${id}`);
       setPedidoSelecionado(res);
       setNovoStatusEscolhido(proximoStatus(res.status));
       setObservacaoStatus('');
-    } catch (err) {
+    } catch (err: any) {
       console.error('Erro ao carregar detalhe do pedido:', err);
+      setErroDetalhe(err?.message || 'Não foi possível carregar os detalhes do pedido.');
     } finally {
       setCarregandoDetalhe(false);
     }
@@ -271,6 +280,13 @@ export const Pedidos: React.FC = () => {
       <div style={{ background: '#FFFFFF', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', overflow: 'hidden' }}>
         {loading ? (
           <div style={{ padding: '60px', textAlign: 'center', color: 'var(--text-muted)' }}>Carregando pedidos de compra...</div>
+        ) : erroLista ? (
+          <div style={{ padding: '48px 24px', textAlign: 'center' }}>
+            <AlertCircle size={40} style={{ color: '#dc2626', marginBottom: '12px' }} />
+            <div style={{ fontWeight: 700, fontSize: '15px', color: '#991b1b' }}>Erro ao carregar pedidos</div>
+            <div style={{ fontSize: '13px', color: 'var(--text-muted)', marginTop: '6px' }}>{erroLista}</div>
+            <button onClick={carregarPedidos} className="btn btn-primary" style={{ marginTop: '14px' }}>Tentar novamente</button>
+          </div>
         ) : pedidos.length === 0 ? (
           <div style={{ padding: '60px', textAlign: 'center' }}>
             <FileCheck size={48} style={{ color: '#cbd5e1', marginBottom: '12px' }} />
@@ -603,11 +619,23 @@ export const Pedidos: React.FC = () => {
               padding: '24px'
             }}
           >
-            {carregandoDetalhe || !pedidoSelecionado ? (
+            {carregandoDetalhe ? (
               <div style={{ padding: '60px', textAlign: 'center' }}>Carregando dados completos do pedido...</div>
+            ) : erroDetalhe || !pedidoSelecionado ? (
+              <div style={{ padding: '40px 24px', textAlign: 'center' }}>
+                <AlertCircle size={40} style={{ color: '#dc2626', marginBottom: '12px' }} />
+                <div style={{ fontWeight: 700, fontSize: '16px', color: '#991b1b' }}>Não foi possível abrir o pedido</div>
+                <div style={{ fontSize: '13px', color: 'var(--text-muted)', marginTop: '6px' }}>{erroDetalhe || 'Os dados do pedido não foram retornados pelo servidor.'}</div>
+                <div style={{ display: 'flex', justifyContent: 'center', gap: '10px', marginTop: '18px' }}>
+                  {ultimoIdDetalhe && (
+                    <button onClick={() => abrirDetalhes(ultimoIdDetalhe)} className="btn btn-primary">Tentar novamente</button>
+                  )}
+                  <button onClick={() => setModalDetalhes(false)} className="btn btn-secondary">Fechar</button>
+                </div>
+              </div>
             ) : (
               <div>
-                                {/* TOPO DO MODAL - estrutura em blocos */}
+                {/* TOPO DO MODAL - estrutura em blocos */}
                 <div style={{ border: '1px solid var(--border)', borderRadius: '10px', overflow: 'hidden', marginBottom: '20px', background: '#fff' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '12px', flexWrap: 'wrap', padding: '16px 20px', background: 'var(--bg-page)', borderBottom: '1px solid var(--border)' }}>
                     <div>
@@ -616,26 +644,26 @@ export const Pedidos: React.FC = () => {
                         <h2 style={{ fontSize: '22px', fontWeight: 800, color: 'var(--blue-primary)', margin: 0 }}>{pedidoSelecionado.numero}</h2>
                         <span style={{ padding: '3px 10px', borderRadius: '12px', fontSize: '11px', fontWeight: 700, backgroundColor: STATUS_CONFIG[pedidoSelecionado.status]?.bg || '#f1f5f9', color: STATUS_CONFIG[pedidoSelecionado.status]?.text || '#475569' }}>{STATUS_CONFIG[pedidoSelecionado.status]?.label || pedidoSelecionado.status}</span>
                       </div>
-                      <div style={{ fontSize: '13px', color: 'var(--text-muted)', marginTop: '6px' }}>Emiss?o: <strong style={{ color: 'var(--text-main)' }}>{new Date(pedidoSelecionado.dataCriacao).toLocaleDateString('pt-BR')}</strong>{pedidoSelecionado.previsaoEntrega ? <> ? Prev. entrega: <strong style={{ color: 'var(--text-main)' }}>{new Date(pedidoSelecionado.previsaoEntrega).toLocaleDateString('pt-BR')}</strong></> : ''}</div>
+                      <div style={{ fontSize: '13px', color: 'var(--text-muted)', marginTop: '6px' }}>Emissão: <strong style={{ color: 'var(--text-main)' }}>{new Date(pedidoSelecionado.dataCriacao).toLocaleDateString('pt-BR')}</strong>{pedidoSelecionado.previsaoEntrega ? <> • Prev. entrega: <strong style={{ color: 'var(--text-main)' }}>{new Date(pedidoSelecionado.previsaoEntrega).toLocaleDateString('pt-BR')}</strong></> : ''}</div>
                     </div>
                     <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                      <button onClick={() => handleCopiarLinkPedido(pedidoSelecionado.id, pedidoSelecionado.numero)} style={{ display: 'flex', alignItems: 'center', gap: '6px', background: copiadoPedidoId === pedidoSelecionado.id ? '#dcfce7' : '#ffffff', color: copiadoPedidoId === pedidoSelecionado.id ? '#166534' : 'var(--blue-primary)', border: '1px solid var(--border)', borderRadius: '6px', padding: '8px 12px', fontWeight: 600, fontSize: '12.5px', cursor: 'pointer', minHeight: '40px' }}>{copiadoPedidoId === pedidoSelecionado.id ? '? Link Copiado' : 'Copiar Link'}</button>
+                      <button onClick={() => handleCopiarLinkPedido(pedidoSelecionado.id, pedidoSelecionado.numero)} style={{ display: 'flex', alignItems: 'center', gap: '6px', background: copiadoPedidoId === pedidoSelecionado.id ? '#dcfce7' : '#ffffff', color: copiadoPedidoId === pedidoSelecionado.id ? '#166534' : 'var(--blue-primary)', border: '1px solid var(--border)', borderRadius: '6px', padding: '8px 12px', fontWeight: 600, fontSize: '12.5px', cursor: 'pointer', minHeight: '40px' }}>{copiadoPedidoId === pedidoSelecionado.id ? '✓ Link Copiado' : 'Copiar Link'}</button>
                       <button onClick={() => handleImprimir(pedidoSelecionado.id)} style={{ display: 'flex', alignItems: 'center', gap: '6px', background: '#eff6ff', color: 'var(--blue-primary)', border: '1px solid #bfdbfe', borderRadius: '6px', padding: '8px 12px', fontWeight: 600, fontSize: '12.5px', cursor: 'pointer', minHeight: '40px' }}><Printer size={15} /> PDF</button>
                       <button onClick={() => setModalDetalhes(false)} style={{ background: '#f1f5f9', border: 'none', borderRadius: '6px', padding: '8px 14px', fontWeight: 600, fontSize: '12.5px', cursor: 'pointer', color: '#64748b', minHeight: '40px' }}>Fechar</button>
                     </div>
                   </div>
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))', gap: '0' }}>
                     <div style={{ padding: '14px 20px', borderRight: '1px solid var(--border-light)', borderBottom: '1px solid var(--border-light)' }}>
-                      <div style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', marginBottom: '6px' }}>Fornecedor / Destinat?rio</div>
+                      <div style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', marginBottom: '6px' }}>Fornecedor / Destinatário</div>
                       <div style={{ fontSize: '14px', fontWeight: 700, color: 'var(--text-main)' }}>{pedidoSelecionado.fornecedor?.razaoSocial}</div>
-                      <div style={{ fontSize: '12.5px', color: 'var(--text-muted)', marginTop: '4px' }}>CNPJ: {pedidoSelecionado.fornecedor?.cnpj || '?'}</div>
-                      <div style={{ fontSize: '12.5px', color: 'var(--text-muted)' }}>Contato: {pedidoSelecionado.fornecedor?.contato || '?'} {pedidoSelecionado.fornecedor?.email ? `? ${pedidoSelecionado.fornecedor.email}` : ''}</div>
+                      <div style={{ fontSize: '12.5px', color: 'var(--text-muted)', marginTop: '4px' }}>CNPJ: {pedidoSelecionado.fornecedor?.cnpj || '—'}</div>
+                      <div style={{ fontSize: '12.5px', color: 'var(--text-muted)' }}>Contato: {pedidoSelecionado.fornecedor?.contato || '—'} {pedidoSelecionado.fornecedor?.email ? `• ${pedidoSelecionado.fornecedor.email}` : ''}</div>
                     </div>
                     <div style={{ padding: '14px 20px', borderBottom: '1px solid var(--border-light)' }}>
-                      <div style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', marginBottom: '6px' }}>Condi??es Comerciais</div>
-                      <div style={{ fontSize: '13px', color: 'var(--text-main)' }}><span style={{ color: 'var(--text-muted)' }}>Pagamento:</span> <strong>{pedidoSelecionado.condicaoPagamento || '?'}</strong></div>
+                      <div style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', marginBottom: '6px' }}>Condições Comerciais</div>
+                      <div style={{ fontSize: '13px', color: 'var(--text-main)' }}><span style={{ color: 'var(--text-muted)' }}>Pagamento:</span> <strong>{pedidoSelecionado.condicaoPagamento || '—'}</strong></div>
                       <div style={{ fontSize: '13px', color: 'var(--text-main)', marginTop: '4px' }}><span style={{ color: 'var(--text-muted)' }}>Frete:</span> <strong>R$ {Number(pedidoSelecionado.frete || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</strong></div>
-                      <div style={{ fontSize: '13px', color: 'var(--text-main)', marginTop: '4px' }}><span style={{ color: 'var(--text-muted)' }}>Aprovado por:</span> <strong>{pedidoSelecionado.aprovadoPorNome || '?'}</strong></div>
+                      <div style={{ fontSize: '13px', color: 'var(--text-main)', marginTop: '4px' }}><span style={{ color: 'var(--text-muted)' }}>Aprovado por:</span> <strong>{pedidoSelecionado.aprovadoPorNome || '—'}</strong></div>
                     </div>
                   </div>
                 </div>

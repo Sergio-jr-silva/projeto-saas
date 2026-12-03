@@ -209,6 +209,18 @@ using (var scope = app.Services.CreateScope())
 
 // 8. Pipeline HTTP
 app.UseCors();
+app.UseExceptionHandler(errorApp =>
+{
+    errorApp.Run(async context =>
+    {
+        context.Response.StatusCode = StatusCodes.Status500InternalServerError;
+        context.Response.ContentType = "application/json; charset=utf-8";
+        await context.Response.WriteAsJsonAsync(new
+        {
+            erro = "Erro interno ao processar a solicitação. Tente novamente em instantes."
+        });
+    });
+});
 app.UseRateLimiter();
 
 app.UseAuthentication();

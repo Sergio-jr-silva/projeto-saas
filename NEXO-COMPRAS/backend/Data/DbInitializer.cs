@@ -138,7 +138,11 @@ public static class DbInitializer
             @"ALTER TABLE IF EXISTS ""Tenants"" ADD COLUMN IF NOT EXISTS ""MaxFiliaisContratado"" integer NOT NULL DEFAULT 5;",
             @"ALTER TABLE IF EXISTS ""Tenants"" ADD COLUMN IF NOT EXISTS ""MaxProdutosContratado"" integer NOT NULL DEFAULT 10000;",
             @"ALTER TABLE IF EXISTS ""Tenants"" ADD COLUMN IF NOT EXISTS ""MaxSincronizadoresContratado"" integer NOT NULL DEFAULT 3;",
-            @"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_Tenants_Slug"" ON ""Tenants"" (""Slug"") WHERE ""Slug"" IS NOT NULL AND ""Slug"" <> '';"
+            @"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_Tenants_Slug"" ON ""Tenants"" (""Slug"") WHERE ""Slug"" IS NOT NULL AND ""Slug"" <> '';",
+
+            // Upgrades V2: Preço anterior em Produtos
+            @"ALTER TABLE IF EXISTS ""Produtos"" ADD COLUMN IF NOT EXISTS ""PrecoAnterior"" numeric(18,2) NOT NULL DEFAULT 0;",
+            @"ALTER TABLE IF EXISTS ""produtos"" ADD COLUMN IF NOT EXISTS ""PrecoAnterior"" numeric(18,2) NOT NULL DEFAULT 0;"
         };
 
         foreach (var sql in colunasAgente)
@@ -165,6 +169,28 @@ public static class DbInitializer
                 CREATE UNIQUE INDEX IF NOT EXISTS ""IX_RefreshTokens_TokenHash"" ON ""RefreshTokens"" (""TokenHash"");
                 CREATE INDEX IF NOT EXISTS ""IX_RefreshTokens_FamilyId"" ON ""RefreshTokens"" (""FamilyId"");
                 CREATE INDEX IF NOT EXISTS ""IX_RefreshTokens_UsuarioId"" ON ""RefreshTokens"" (""UsuarioId"");
+            ");
+        }
+        catch { }
+
+        try
+        {
+            await context.Database.ExecuteSqlRawAsync(@"
+                CREATE TABLE IF NOT EXISTS ""LeadsComerciais"" (
+                    ""Id"" uuid NOT NULL PRIMARY KEY,
+                    ""Nome"" character varying(150) NOT NULL,
+                    ""Empresa"" character varying(200) NOT NULL,
+                    ""WhatsApp"" character varying(20) NOT NULL,
+                    ""Segmento"" character varying(100) NOT NULL,
+                    ""Cidade"" character varying(120) NOT NULL,
+                    ""Dificuldade"" character varying(180) NOT NULL,
+                    ""QuantidadeProdutos"" integer NULL,
+                    ""ConsentimentoLgpd"" boolean NOT NULL,
+                    ""Origem"" character varying(50) NOT NULL DEFAULT 'landing',
+                    ""CriadoEmUtc"" timestamp with time zone NOT NULL DEFAULT now()
+                );
+                CREATE INDEX IF NOT EXISTS ""IX_LeadsComerciais_CriadoEmUtc"" ON ""LeadsComerciais"" (""CriadoEmUtc"");
+                CREATE INDEX IF NOT EXISTS ""IX_LeadsComerciais_WhatsApp"" ON ""LeadsComerciais"" (""WhatsApp"");
             ");
         }
         catch { }
