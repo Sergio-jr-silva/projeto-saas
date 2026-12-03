@@ -159,6 +159,86 @@ class ApiService {
     }
     return data as T;
   }
+
+  public async openAuthenticatedDocument(endpoint: string): Promise<void> {
+    const popup = window.open('', '_blank');
+    if (popup) {
+      popup.document.title = 'Carregando documento...';
+      popup.document.body.innerHTML =
+        '<div style="font-family:sans-serif;padding:40px;text-align:center;color:#475569">Carregando documento...</div>';
+    }
+
+    const token = this.getToken();
+    const headers: Record<string, string> = {};
+    if (token) {
+      headers['Authorization'] = `Bearer ${token}`;
+    }
+    const activeSlug = getActiveCompanySlugFromUrl();
+    if (activeSlug) {
+      headers['X-Tenant-Slug'] = activeSlug;
+    }
+
+    try {
+      const response = await fetch(`${this.getBaseUrl()}${endpoint}`, {
+        method: 'GET',
+        headers,
+      });
+
+      if (response.status === 401) {
+        if (popup) popup.close();
+        this.clearToken();
+        const loginPath = activeSlug ? `/${activeSlug}/login` : '/login';
+        if (window.location.pathname !== loginPath && !window.location.pathname.endsWith('/login')) {
+          window.location.href = loginPath;
+        }
+        return;
+      }
+
+      if (!response.ok) {
+        const text = await response.text().catch(() => '');
+        let msg = `Não foi possível carregar o documento (HTTP ${response.status}).`;
+        try {
+          const parsed = JSON.parse(text);
+          if (parsed?.erro) msg = parsed.erro;
+        } catch {}
+        if (popup) {
+          popup.document.title = 'Erro ao carregar documento';
+          popup.document.body.innerHTML = `<div style="font-family:sans-serif;padding:40px;text-align:center;color:#b91c1c"><h3>Erro ao carregar documento</h3><p>${msg}</p></div>`;
+        }
+        return;
+      }
+
+      const contentType = (response.headers.get('content-type') || '').toLowerCase();
+      if (contentType.includes('text/html')) {
+        const html = await response.text();
+        if (popup) {
+          popup.document.open();
+          popup.document.write(html);
+          popup.document.close();
+        } else {
+          const blob = new Blob([html], { type: 'text/html; charset=utf-8' });
+          const blobUrl = URL.createObjectURL(blob);
+          window.location.href = blobUrl;
+        }
+        return;
+      }
+
+      const blob = await response.blob();
+      const blobUrl = URL.createObjectURL(blob);
+      if (popup) {
+        popup.location.href = blobUrl;
+      } else {
+        window.location.href = blobUrl;
+      }
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 60_000);
+    } catch (err: any) {
+      const msg = err?.message || 'Falha de conexão ao carregar o documento.';
+      if (popup) {
+        popup.document.title = 'Erro ao carregar documento';
+        popup.document.body.innerHTML = `<div style="font-family:sans-serif;padding:40px;text-align:center;color:#b91c1c"><h3>Erro ao carregar documento</h3><p>${msg}</p></div>`;
+      }
+    }
+  }
 }
 
 export const api = new ApiService();

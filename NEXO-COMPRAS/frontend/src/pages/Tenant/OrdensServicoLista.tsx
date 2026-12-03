@@ -44,8 +44,7 @@ export const OrdensServicoLista: React.FC = () => {
 
   const abrirPdf = (id: string, e: React.MouseEvent) => {
     e.stopPropagation();
-    const baseUrl = api.getBaseUrl();
-    window.open(`${baseUrl}/servicos/ordens/${id}/pdf`, '_blank');
+    void api.openAuthenticatedDocument(`/servicos/ordens/${id}/pdf`);
   };
 
   const getStatusBadge = (status: string) => {

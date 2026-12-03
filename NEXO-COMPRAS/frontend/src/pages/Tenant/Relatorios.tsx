@@ -298,7 +298,7 @@ export const Relatorios: React.FC = () => {
   // Exportação PDF via Backend
   const exportarPdf = () => {
     const tipo = `${categoriaAtiva}-${subRelatorio}`;
-    window.open(`${api.getBaseUrl()}/relatorios/exportar-pdf?tipo=${tipo}`, '_blank');
+    void api.openAuthenticatedDocument(`/relatorios/exportar-pdf?tipo=${encodeURIComponent(tipo)}`);
   };
 
   // Renderizador de Paginação

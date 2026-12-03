@@ -144,9 +144,7 @@ export const Pedidos: React.FC = () => {
   };
 
   const handleImprimir = (id: string) => {
-    const baseUrl = api.getBaseUrl();
-    const url = `${baseUrl}/pedidos/${id}/pdf`;
-    window.open(url, '_blank');
+    void api.openAuthenticatedDocument(`/pedidos/${id}/pdf`);
   };
 
   // Métricas

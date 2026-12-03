@@ -112,8 +112,7 @@ export const CotacaoDetalhePage: React.FC = () => {
         <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
           <button
             onClick={() => {
-              const baseUrl = api.getBaseUrl();
-              window.open(`${baseUrl}/cotacoes/${cotacao.id}/pdf`, '_blank');
+              void api.openAuthenticatedDocument(`/cotacoes/${cotacao.id}/pdf`);
             }}
             className="btn btn-secondary"
             style={{ display: 'flex', alignItems: 'center', gap: '6px', minHeight: '40px' }}

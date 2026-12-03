@@ -79,8 +79,7 @@ export const CotacoesServicoLista: React.FC = () => {
 
   const abrirPdf = (id: string, e: React.MouseEvent) => {
     e.stopPropagation();
-    const baseUrl = api.getBaseUrl();
-    window.open(`${baseUrl}/servicos/${id}/pdf`, '_blank');
+    void api.openAuthenticatedDocument(`/servicos/${id}/pdf`);
   };
 
   const listaSegura = Array.isArray(cotacoes) ? cotacoes : [];

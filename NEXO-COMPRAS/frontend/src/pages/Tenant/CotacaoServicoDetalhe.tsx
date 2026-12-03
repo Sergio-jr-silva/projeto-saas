@@ -137,8 +137,7 @@ export const CotacaoServicoDetalhePage: React.FC = () => {
 
   const abrirPdf = () => {
     if (!id) return;
-    const baseUrl = api.getBaseUrl();
-    window.open(`${baseUrl}/servicos/${id}/pdf`, '_blank');
+    void api.openAuthenticatedDocument(`/servicos/${id}/pdf`);
   };
 
   if (loading) {
