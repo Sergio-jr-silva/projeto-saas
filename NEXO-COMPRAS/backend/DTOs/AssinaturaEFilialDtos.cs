@@ -67,11 +67,13 @@ public record FaturaDto(
     string PixQrCode,
     string PixCopiaECola,
     string UrlBoleto,
-    string ComprovanteUrl
+    string ComprovanteUrl,
+    string? Aviso = null
 );
 
 public record CancelarAssinaturaRequest(string Motivo);
 
+[Obsolete("Pagamento simulado não está mais disponível; use o checkout Pix e aguarde webhook autenticado.")]
 public record PagarFaturaSimuladaRequest(string Metodo);
 
 public record WebhookPagamentoPayload(
@@ -80,7 +82,9 @@ public record WebhookPagamentoPayload(
     string FaturaNumero,
     decimal Valor,
     string Status,
-    DateTime Timestamp
+    DateTime Timestamp,
+    string EventId = "",
+    string? ExternalReference = null
 );
 
 // =============================================================================
@@ -98,11 +102,7 @@ public record FilialDto(
     string Telefone,
     string Email,
     string Responsavel,
-    bool Ativa,
-    Guid? AgenteId,
-    string? AgenteNome,
-    string Token,
-    bool TokenRevogado = false
+    bool Ativa
 );
 
 public record SalvarFilialRequest(
@@ -199,8 +199,7 @@ public record FilialResumoDto(
     string Uf,
     int TotalItensEstoque,
     decimal EstoqueFisicoTotal,
-    decimal ValorEstoqueEstimado,
-    string StatusSincronizacao
+    decimal ValorEstoqueEstimado
 );
 
 // =============================================================================

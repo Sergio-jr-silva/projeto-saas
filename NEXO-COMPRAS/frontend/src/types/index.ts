@@ -24,12 +24,35 @@ export interface Plano {
   id: string;
   nome: string;
   mensalidade: number;
+  precoAnual?: number;
+  diasTeste?: number;
   maxUsuarios: number;
   maxFiliais: number;
+  maxProdutos?: number;
   maxFornecedores: number;
   maxCotacoesMes: number;
+  permiteOrdensServico?: boolean;
+  permiteRelatoriosAvancados?: boolean;
+  permiteAssistenteVirtual?: boolean;
+  visivelLandingPage?: boolean;
+  diasToleranciaInadimplencia?: number;
   recursosJson: string;
   ativo: boolean;
+}
+
+export interface FinanceiroDashboard {
+  assinaturasAtivas: number;
+  assinaturasCanceladas: number;
+  assinaturasInadimplentes: number;
+  mrr: number;
+  arr: number;
+  pagamentosConfirmados: number;
+  pagamentosPendentes: number;
+  recebidoBruto: number;
+  taxasGateway: number;
+  reembolsos: number;
+  recebidoLiquido: number;
+  valorPendente: number;
 }
 
 export interface AdminDashboard {
@@ -40,10 +63,6 @@ export interface AdminDashboard {
   empresasAtivas?: number;
   empresasBloqueadas?: number;
   totalFiliais?: number;
-  totalSincronizadores?: number;
-  sincronizadoresOnline?: number;
-  sincronizadoresOffline?: number;
-  sincronizadoresPendentes?: number;
   totalUsuarios: number;
   totalProdutos?: number;
   totalFornecedores?: number;
@@ -51,30 +70,10 @@ export interface AdminDashboard {
   totalPedidos?: number;
   totalOrdensServico?: number;
   mrrEstimado: number;
+  financeiro?: FinanceiroDashboard;
   ultimosTenants?: TenantSummary[];
   ultimasEmpresas?: TenantSummary[];
-  falhasRecentes?: FalhaSincronizacaoRecente[];
-  empresasPendentesSincronizacao?: EmpresaPendenteSincronizacao[];
   statusPlataforma?: string;
-}
-
-export interface EmpresaPendenteSincronizacao {
-  tenantId: string;
-  nomeEmpresa: string;
-  cnpj: string;
-  filialNome?: string;
-  filialCodigo?: string;
-  statusSincronizacao: string;
-  ultimaComunicacao?: string;
-  motivoPendencia: string;
-}
-
-export interface FalhaSincronizacaoRecente {
-  id: string;
-  empresa: string;
-  origem: string;
-  mensagem: string;
-  dataCriacao: string;
 }
 
 export interface CadastroCompletoEmpresaRequest {
@@ -87,23 +86,12 @@ export interface CadastroCompletoEmpresaRequest {
   nomeFilial?: string;
   codigoFilial?: string;
   cnpjFilial?: string;
-  tipoBanco: 'Firebird' | 'PostgreSQL';
-  hostBanco?: string;
-  portaBanco?: number;
-  caminhoBanco?: string;
-  usuarioBanco?: string;
-  senhaBanco?: string;
-  charsetBanco?: string;
   responsavelNome?: string;
   emailLogin: string;
   senhaInicial?: string;
   perfilAcesso?: string;
-  gerarCodigoAtivacao: boolean;
   slug?: string;
   moduloContratado?: string;
-  descontoComercial?: number;
-  ajusteManual?: number;
-  justificativaPreco?: string;
 }
 
 export interface CadastroCompletoEmpresaResponse {
@@ -115,15 +103,10 @@ export interface CadastroCompletoEmpresaResponse {
   filialId: string;
   nomeFilial: string;
   codigoFilial: string;
-  tokenFilial: string;
   usuarioId: string;
   usuarioNome: string;
   usuarioEmail: string;
   senhaInicial: string;
-  agenteId?: string;
-  agenteNome?: string;
-  codigoAtivacao?: string;
-  codigoAtivacaoExpiraEm?: string;
   slug?: string;
   mensalidadeFinal?: number;
 }
@@ -155,24 +138,7 @@ export interface AdminUsuarioItem {
   dataCriacao: string;
 }
 
-export interface AdminSincronizadorItem {
-  id: string;
-  tenantId: string;
-  empresaNome: string;
-  filialId?: string;
-  nome: string;
-  status: string;
-  tipoBanco: string;
-  versao?: string;
-  nomeMaquina?: string;
-  chavePrefixo?: string;
-  revogado: boolean;
-  ultimoHeartbeat?: string;
-  ultimaSincronizacao?: string;
-  codigoAtivacaoUsado: boolean;
-  codigoExpirado: boolean;
-  dataCriacao: string;
-}
+
 
 export interface Produto {
   id: string;
@@ -227,23 +193,7 @@ export interface Fornecedor {
   ativo: boolean;
 }
 
-export interface AgenteStatus {
-  id: string;
-  nome: string;
-  chavePrefixo: string;
-  status: string;
-  versao: string;
-  nomeMaquina: string;
-  ultimoHeartbeat?: string;
-  ultimaSincronizacao?: string;
-  revogado: boolean;
-  dataCriacao?: string;
-  criadoEm?: string;
-  intervaloEstoqueMin: number;
-  intervaloProdutosMin: number;
-  intervaloFornecedoresMin: number;
-  intervaloHeartbeatSeg: number;
-}
+
 
 export interface NovoCodigoDto {
   cotacaoFornecedorId: string;

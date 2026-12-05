@@ -24,7 +24,6 @@ public class DatabaseResetReport
 public class DatabaseResetService(NexoDbContext db)
 {
     public const string MasterEmail = "juniosergio034@gmail.com";
-    public const string MasterInitialPassword = "34777126Pe@";
 
     public async Task<DatabaseResetReport> ExecutarResetOperacionalAsync(bool force = false)
     {
@@ -40,6 +39,16 @@ public class DatabaseResetService(NexoDbContext db)
         {
             report.Sucesso = false;
             report.Mensagem = "OPERAÇÃO BLOQUEADA: O ambiente está marcado como Production. A limpeza completa dos dados de teste só é permitida em Development ou com autorização explícita.";
+            return report;
+        }
+
+        var masterPassword = Environment.GetEnvironmentVariable("ADMIN_BOOTSTRAP_PASSWORD");
+        if (string.IsNullOrWhiteSpace(masterPassword))
+            masterPassword = Environment.GetEnvironmentVariable("NEXO_SEED_MASTER_ADMIN_PASSWORD");
+        if (string.IsNullOrWhiteSpace(masterPassword))
+        {
+            report.Sucesso = false;
+            report.Mensagem = "OPERAÇÃO BLOQUEADA: Defina ADMIN_BOOTSTRAP_PASSWORD ou NEXO_SEED_MASTER_ADMIN_PASSWORD para preservar a conta Administrador Geral.";
             return report;
         }
 
@@ -175,7 +184,7 @@ public class DatabaseResetService(NexoDbContext db)
                 {
                     Nome = "Administrador Geral",
                     Email = MasterEmail,
-                    SenhaHash = Secrets.HashPassword(MasterInitialPassword),
+                    SenhaHash = Secrets.HashPassword(masterPassword),
                     Perfil = "AdministradorGeral",
                     Ativo = true,
                     TenantId = null
@@ -185,7 +194,7 @@ public class DatabaseResetService(NexoDbContext db)
             else
             {
                 master.Perfil = "AdministradorGeral";
-                master.SenhaHash = Secrets.HashPassword(MasterInitialPassword);
+                master.SenhaHash = Secrets.HashPassword(masterPassword);
                 master.Ativo = true;
                 master.TenantId = null;
                 master.FilialId = null;

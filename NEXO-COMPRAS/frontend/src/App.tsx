@@ -8,12 +8,10 @@ import { AdminDashboard } from './pages/Admin/AdminDashboard';
 import { CadastrarEmpresaWizard } from './pages/Admin/CadastrarEmpresaWizard';
 import { AdminFiliais } from './pages/Admin/AdminFiliais';
 import { AdminUsuarios } from './pages/Admin/AdminUsuarios';
-import { AdminSincronizadores } from './pages/Admin/AdminSincronizadores';
 import { AdminPrecificacao } from './pages/Admin/AdminPrecificacao';
 import { TenantDashboard } from './pages/Tenant/Dashboard';
 import { Produtos } from './pages/Tenant/Produtos';
 import { Fornecedores } from './pages/Tenant/Fornecedores';
-import { Integracao } from './pages/Tenant/Integracao';
 import { Usuarios } from './pages/Tenant/Usuarios';
 import { NovaCotacao } from './pages/Tenant/NovaCotacao';
 import { CotacoesEmAndamento } from './pages/Tenant/CotacoesEmAndamento';
@@ -34,6 +32,9 @@ import { Relatorios } from './pages/Tenant/Relatorios';
 import { Economias } from './pages/Tenant/Economias';
 import { Indicadores } from './pages/Tenant/Indicadores';
 import { Configuracoes } from './pages/Tenant/Configuracoes';
+import { AjudaSuporte } from './pages/Tenant/AjudaSuporte';
+import { ImportacaoProdutos } from './pages/Tenant/ImportacaoProdutos';
+import { AdminSuporte } from './pages/Admin/AdminSuporte';
 
 const ProtectedRoute: React.FC<{ children: React.ReactNode; adminOnly?: boolean }> = ({
   children,
@@ -126,11 +127,11 @@ export const AppRoutes: React.FC = () => {
         {/* Módulo Tenant (Rotas Diretas) */}
         <Route path="dashboard" element={<TenantDashboard />} />
         <Route path="produtos" element={<Produtos />} />
+        <Route path="produtos/importar" element={<ImportacaoProdutos />} />
         <Route path="fornecedores" element={<Fornecedores />} />
-        <Route path="integracao" element={<Integracao />} />
-        <Route path="sincronizacao" element={<Integracao />} />
         <Route path="usuarios" element={<Usuarios />} />
         <Route path="assinatura" element={<Assinatura />} />
+        <Route path="ajuda" element={<AjudaSuporte />} />
         <Route path="cotacoes" element={<CotacoesEmAndamento />} />
         <Route path="cotacoes/nova" element={<NovaCotacao />} />
         <Route path="cotacoes/:id" element={<CotacaoDetalhePage />} />
@@ -191,14 +192,7 @@ export const AppRoutes: React.FC = () => {
             </ProtectedRoute>
           }
         />
-        <Route
-          path="admin/sincronizadores"
-          element={
-            <ProtectedRoute adminOnly>
-              <AdminSincronizadores />
-            </ProtectedRoute>
-          }
-        />
+
         <Route
           path="admin/precificacao"
           element={
@@ -212,6 +206,14 @@ export const AppRoutes: React.FC = () => {
           element={
             <ProtectedRoute adminOnly>
               <AdminPrecificacao />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="admin/suporte"
+          element={
+            <ProtectedRoute adminOnly>
+              <AdminSuporte />
             </ProtectedRoute>
           }
         />
@@ -229,11 +231,11 @@ export const AppRoutes: React.FC = () => {
         <Route index element={<SlugRootRedirect />} />
         <Route path="dashboard" element={<TenantDashboard />} />
         <Route path="produtos" element={<Produtos />} />
+        <Route path="produtos/importar" element={<ImportacaoProdutos />} />
         <Route path="fornecedores" element={<Fornecedores />} />
-        <Route path="integracao" element={<Integracao />} />
-        <Route path="sincronizacao" element={<Integracao />} />
         <Route path="usuarios" element={<Usuarios />} />
         <Route path="assinatura" element={<Assinatura />} />
+        <Route path="ajuda" element={<AjudaSuporte />} />
         <Route path="cotacoes" element={<CotacoesEmAndamento />} />
         <Route path="cotacoes/nova" element={<NovaCotacao />} />
         <Route path="cotacoes/:id" element={<CotacaoDetalhePage />} />

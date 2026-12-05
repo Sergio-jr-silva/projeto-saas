@@ -33,8 +33,8 @@ RUN chmod +x /docker-entrypoint.sh
 # Porta padrão de escuta
 EXPOSE 80
 
-# Health check funcional
+# Health check formal (/) no frontend
 HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 \
-  CMD wget -qO- http://localhost:${PORT:-80}/health || exit 1
+  CMD wget -qO- http://localhost:${PORT:-80}/ || exit 1
 
 ENTRYPOINT ["/docker-entrypoint.sh"]

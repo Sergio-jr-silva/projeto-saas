@@ -28,7 +28,7 @@ public class SaasMultiTenantSlugAndPricingTests : IClassFixture<WebApplicationFa
 
     private async Task<string> LoginMasterAdminAsync()
     {
-        var res = await _client.PostAsJsonAsync("/api/auth/login", new LoginRequest("juniosergio034@gmail.com", "34777126Pe@"));
+        var res = await _client.PostAsJsonAsync("/api/auth/login", new LoginRequest("juniosergio034@gmail.com", TestCredentials.MasterAdminPassword));
         Assert.Equal(HttpStatusCode.OK, res.StatusCode);
         var data = await res.Content.ReadFromJsonAsync<LoginResponse>();
         Assert.NotNull(data);

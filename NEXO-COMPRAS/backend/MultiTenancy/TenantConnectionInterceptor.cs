@@ -17,7 +17,7 @@ public class TenantConnectionInterceptor(ITenantContext tenant) : DbConnectionIn
         var cmd = connection.CreateCommand();
         cmd.CommandText = Sql;
         var t = cmd.CreateParameter(); t.ParameterName = "t"; t.Value = tenant.CurrentTenantId?.ToString() ?? string.Empty; cmd.Parameters.Add(t);
-        var b = cmd.CreateParameter(); b.ParameterName = "b"; b.Value = tenant.BypassRls ? "on" : "off"; cmd.Parameters.Add(b);
+        var b = cmd.CreateParameter(); b.ParameterName = "b"; b.Value = tenant.BypassRls ? "true" : "false"; cmd.Parameters.Add(b);
         return cmd;
     }
 

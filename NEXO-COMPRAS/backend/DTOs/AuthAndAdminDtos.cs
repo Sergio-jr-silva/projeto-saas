@@ -10,6 +10,15 @@ public record TenantSummaryDto(Guid Id, string RazaoSocial, string NomeFantasia,
 
 public record RegisterTenantRequest(string RazaoSocial, string NomeFantasia, string Cnpj, string Email, string Telefone,
     string AdminNome, string AdminEmail, string AdminSenha, Guid? PlanoId, string? Uf = null, string? Slug = null);
+public record RegisterTenantPaymentResponse(
+    Guid CadastroId,
+    string Status,
+    decimal Valor,
+    string PixQrCode,
+    string PixCopiaECola,
+    string UrlPagamento,
+    DateTime ExpiraEm,
+    string Aviso);
 
 public record UpdateTenantStatusRequest(string Status, string? Motivo = null);
 public record UpdateTenantSlugRequest(string Slug, string? Justificativa = null);
@@ -27,6 +36,23 @@ public record UpdateAdminFilialRequest(
     bool? Ativa = null,
     string? Motivo = null);
 public record CreatePlanRequest(string Nome, decimal Mensalidade, int MaxUsuarios, int MaxFiliais, int MaxFornecedores, int MaxCotacoesMes, string RecursosJson);
+public record PlanAdminRequest(
+    string Nome,
+    decimal Mensalidade,
+    decimal PrecoAnual,
+    int DiasTeste,
+    int MaxUsuarios,
+    int MaxFiliais,
+    int MaxProdutos,
+    int MaxFornecedores,
+    int MaxCotacoesMes,
+    bool PermiteOrdensServico,
+    bool PermiteRelatoriosAvancados,
+    bool PermiteAssistenteVirtual,
+    bool VisivelLandingPage,
+    int DiasToleranciaInadimplencia,
+    string RecursosJson,
+    bool Ativo);
 public record AdminDashboardDto(int TotalTenants, int TenantsAtivos, int TenantsBloqueados, int TotalUsuarios, decimal MrrEstimado, List<TenantSummaryDto> UltimosTenants);
 
 // ---------- Cadastro Completo de Empresa (Wizard do Admin Geral) ----------

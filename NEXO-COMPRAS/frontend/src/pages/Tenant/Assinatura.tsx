@@ -1,19 +1,14 @@
-import React, { useState, useEffect } from 'react';
+﻿import React, { useState, useEffect } from 'react';
 import { api } from '../../services/api';
 import {
-  CreditCard,
   QrCode,
   CheckCircle2,
-  AlertTriangle,
   Clock,
   Sparkles,
-  ShieldCheck,
   FileText,
   RefreshCw,
   XCircle,
   Copy,
-  ExternalLink,
-  ChevronRight
 } from 'lucide-react';
 
 interface LimitesUso {
@@ -25,8 +20,6 @@ interface LimitesUso {
   maxCotacoesMes: number;
   produtosUsados?: number;
   maxProdutos?: number;
-  sincronizadoresUsados?: number;
-  maxSincronizadores?: number;
 }
 
 interface AssinaturaDetalhe {
@@ -75,44 +68,41 @@ export const Assinatura: React.FC = () => {
   const [faturas, setFaturas] = useState<Fatura[]>([]);
   const [loading, setLoading] = useState(true);
   const [processando, setProcessando] = useState(false);
+  const [atualizandoFatura, setAtualizandoFatura] = useState(false);
 
-  // Modal Checkout / Pagamento Pix
   const [faturaAberta, setFaturaAberta] = useState<Fatura | null>(null);
   const [copiadoPix, setCopiadoPix] = useState(false);
   const [modalCancelar, setModalCancelar] = useState(false);
   const [motivoCancelamento, setMotivoCancelamento] = useState('');
 
-  const carregarDados = async () => {
+  const carregarDados = async (silencioso = false) => {
     try {
-      setLoading(true);
+      if (!silencioso) setLoading(true);
       const [resAssinatura, resFaturas] = await Promise.all([
         api.get<AssinaturaDetalhe>('/assinaturas/minha'),
         api.get<Fatura[]>('/assinaturas/faturas')
       ]);
       setAssinatura(resAssinatura);
       setFaturas(resFaturas);
+      if (faturaAberta) {
+        const atualizada = (resFaturas || []).find(f => f.id === faturaAberta.id);
+        if (atualizada) setFaturaAberta(atualizada);
+      }
     } catch (err: any) {
       console.error('Erro ao carregar dados da assinatura:', err);
     } finally {
-      setLoading(false);
+      if (!silencioso) setLoading(false);
     }
   };
 
-  useEffect(() => {
-    carregarDados();
-  }, []);
+  useEffect(() => { carregarDados(); }, []);
 
-  const handlePagarFatura = async (faturaId: string, metodo: string = 'Pix') => {
+  const handleAtualizarStatus = async () => {
+    setAtualizandoFatura(true);
     try {
-      setProcessando(true);
-      await api.post(`/assinaturas/faturas/${faturaId}/pagar`, { metodo });
-      alert('Pagamento confirmado com sucesso! Assinatura ativada.');
-      setFaturaAberta(null);
-      await carregarDados();
-    } catch (err: any) {
-      alert('Erro ao processar pagamento: ' + (err.response?.data?.erro || err.message));
+      await carregarDados(true);
     } finally {
-      setProcessando(false);
+      setAtualizandoFatura(false);
     }
   };
 
@@ -171,49 +161,29 @@ export const Assinatura: React.FC = () => {
   };
 
   return (
-    <div style={{ padding: '24px 32px', maxWidth: '1200px', margin: '0 auto' }}>
-      {/* CABEÇALHO */}
+    <div style={{ padding: '24px 16px', maxWidth: '1200px', margin: '0 auto', width: '100%', boxSizing: 'border-box' }}>
       <div style={{ marginBottom: '28px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
           <Sparkles size={24} style={{ color: 'var(--blue-primary)' }} />
-          <h1 style={{ fontSize: '24px', fontWeight: 800, color: 'var(--text-main)', margin: 0 }}>
+          <h1 style={{ fontSize: 'clamp(20px, 4vw, 24px)', fontWeight: 800, color: 'var(--text-main)', margin: 0 }}>
             Assinatura e pagamentos
           </h1>
         </div>
         <p style={{ color: 'var(--text-muted)', fontSize: '14px', marginTop: '4px' }}>
-          Gerencie o plano da sua empresa, consulte limites de uso, emita segundas vias de pagamento e realize upgrades.
+          Gerencie o plano da sua empresa, consulte limites de uso e pague suas faturas por Pix.
         </p>
       </div>
 
-      {/* CARD DO PLANO ATUAL & LIMITES */}
       {assinatura && (
-        <div
-          style={{
-            backgroundColor: '#FFFFFF',
-            border: '1px solid var(--border)',
-            borderRadius: '12px',
-            padding: '24px',
-            marginBottom: '32px',
-            boxShadow: '0 1px 3px rgba(0,0,0,0.05)'
-          }}
-        >
+        <div style={{ backgroundColor: '#FFFFFF', border: '1px solid var(--border)', borderRadius: '12px', padding: '20px', marginBottom: '32px', boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '16px' }}>
-            <div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+            <div style={{ minWidth: 0, flex: '1 1 260px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
                 <span style={{ fontSize: '18px', fontWeight: 700, color: 'var(--text-main)' }}>
                   Plano Atual: <strong>{assinatura.planoNome}</strong>
                 </span>
-                <span
-                  style={{
-                    backgroundColor: `${statusColor[assinatura.status] || '#2563EB'}15`,
-                    color: statusColor[assinatura.status] || '#2563EB',
-                    padding: '4px 10px',
-                    borderRadius: '20px',
-                    fontSize: '12px',
-                    fontWeight: 700
-                  }}
-                >
-                  ● {assinatura.status.toUpperCase()}
+                <span style={{ backgroundColor: `${statusColor[assinatura.status] || '#2563EB'}15`, color: statusColor[assinatura.status] || '#2563EB', padding: '4px 10px', borderRadius: '20px', fontSize: '12px', fontWeight: 700 }}>
+                  {assinatura.status.toUpperCase()}
                 </span>
                 {assinatura.diasRestantesTeste > 0 && (
                   <span style={{ fontSize: '12px', color: '#D97706', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '4px' }}>
@@ -221,130 +191,53 @@ export const Assinatura: React.FC = () => {
                   </span>
                 )}
               </div>
-              <div style={{ color: 'var(--text-muted)', fontSize: '13px', marginTop: '6px' }}>
-                Ciclo: <strong>{assinatura.ciclo}</strong> • Valor: <strong>R$ {assinatura.valor.toFixed(2)}/{assinatura.ciclo === 'Anual' ? 'ano' : 'mês'}</strong> • Pagamento: {assinatura.formaPagamento}
-                {assinatura.dataRenovacao && (
-                  <span> • Próxima renovação: <strong>{new Date(assinatura.dataRenovacao).toLocaleDateString('pt-BR')}</strong></span>
-                )}
+              <div style={{ color: 'var(--text-muted)', fontSize: '13px', marginTop: '6px', lineHeight: 1.7 }}>
+                Ciclo: <strong>{assinatura.ciclo}</strong> · Valor: <strong>R$ {assinatura.valor.toFixed(2)}/{assinatura.ciclo === 'Anual' ? 'ano' : 'mês'}</strong> · Pagamento: {assinatura.formaPagamento}
+                {assinatura.dataRenovacao && <span> · Próxima renovação: <strong>{new Date(assinatura.dataRenovacao).toLocaleDateString('pt-BR')}</strong></span>}
               </div>
             </div>
 
-            <div style={{ display: 'flex', gap: '10px' }}>
+            <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
               {assinatura.status === 'Cancelada' ? (
-                <button
-                  onClick={handleReativar}
-                  disabled={processando}
-                  style={{
-                    backgroundColor: 'var(--blue-primary)',
-                    color: '#FFF',
-                    border: 'none',
-                    borderRadius: '8px',
-                    padding: '8px 16px',
-                    fontWeight: 600,
-                    cursor: 'pointer'
-                  }}
-                >
+                <button onClick={handleReativar} disabled={processando} style={{ backgroundColor: 'var(--blue-primary)', color: '#FFF', border: 'none', borderRadius: '8px', padding: '8px 16px', fontWeight: 600, cursor: 'pointer' }}>
                   Reativar Assinatura
                 </button>
               ) : (
-                <button
-                  onClick={() => setModalCancelar(true)}
-                  style={{
-                    backgroundColor: 'transparent',
-                    color: '#DC2626',
-                    border: '1px solid #FCA5A5',
-                    borderRadius: '8px',
-                    padding: '8px 14px',
-                    fontSize: '13px',
-                    fontWeight: 600,
-                    cursor: 'pointer'
-                  }}
-                >
+                <button onClick={() => setModalCancelar(true)} style={{ backgroundColor: 'transparent', color: '#DC2626', border: '1px solid #FCA5A5', borderRadius: '8px', padding: '8px 14px', fontSize: '13px', fontWeight: 600, cursor: 'pointer' }}>
                   Cancelar Assinatura
                 </button>
               )}
             </div>
           </div>
 
-          {/* LIMITES DE CONSUMO */}
           {assinatura.limites && (
             <div style={{ marginTop: '24px', borderTop: '1px solid var(--border-light)', paddingTop: '20px' }}>
-              <div style={{ fontSize: '13px', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', marginBottom: '14px' }}>
-                Consumo dos Limites do Plano
-              </div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '16px' }}>
-                {/* Usuários */}
+              <div style={{ fontSize: '13px', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', marginBottom: '14px' }}>Consumo dos Limites do Plano</div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '16px' }}>
                 <div style={{ backgroundColor: '#F8FAFC', padding: '14px', borderRadius: '8px', border: '1px solid #E2E8F0' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', fontWeight: 600, marginBottom: '6px' }}>
-                    <span>Usuários Cadastrados</span>
-                    <span>{assinatura.limites.usuariosUsados} / {assinatura.limites.maxUsuarios}</span>
-                  </div>
-                  <div style={{ height: '8px', backgroundColor: '#CBD5E1', borderRadius: '4px', overflow: 'hidden' }}>
-                    <div
-                      style={{
-                        height: '100%',
-                        backgroundColor: (assinatura.limites.usuariosUsados / assinatura.limites.maxUsuarios) >= 1 ? '#EF4444' : 'var(--blue-primary)',
-                        width: `${Math.min(100, (assinatura.limites.usuariosUsados / assinatura.limites.maxUsuarios) * 100)}%`
-                      }}
-                    />
-                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', fontWeight: 600, marginBottom: '6px', gap: 8 }}><span>Usuários Cadastrados</span><span>{assinatura.limites.usuariosUsados} / {assinatura.limites.maxUsuarios}</span></div>
+                  <div style={{ height: '8px', backgroundColor: '#CBD5E1', borderRadius: '4px', overflow: 'hidden' }}><div style={{ height: '100%', backgroundColor: (assinatura.limites.usuariosUsados / assinatura.limites.maxUsuarios) >= 1 ? '#EF4444' : 'var(--blue-primary)', width: `${Math.min(100, (assinatura.limites.usuariosUsados / Math.max(1, assinatura.limites.maxUsuarios)) * 100)}%` }} /></div>
                 </div>
-
-                {/* Filiais */}
                 <div style={{ backgroundColor: '#F8FAFC', padding: '14px', borderRadius: '8px', border: '1px solid #E2E8F0' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', fontWeight: 600, marginBottom: '6px' }}>
-                    <span>Filiais Ativas</span>
-                    <span>{assinatura.limites.filiaisUsadas} / {assinatura.limites.maxFiliais}</span>
-                  </div>
-                  <div style={{ height: '8px', backgroundColor: '#CBD5E1', borderRadius: '4px', overflow: 'hidden' }}>
-                    <div
-                      style={{
-                        height: '100%',
-                        backgroundColor: (assinatura.limites.filiaisUsadas / assinatura.limites.maxFiliais) >= 1 ? '#EF4444' : '#10B981',
-                        width: `${Math.min(100, (assinatura.limites.filiaisUsadas / assinatura.limites.maxFiliais) * 100)}%`
-                      }}
-                    />
-                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', fontWeight: 600, marginBottom: '6px', gap: 8 }}><span>Filiais Ativas</span><span>{assinatura.limites.filiaisUsadas} / {assinatura.limites.maxFiliais}</span></div>
+                  <div style={{ height: '8px', backgroundColor: '#CBD5E1', borderRadius: '4px', overflow: 'hidden' }}><div style={{ height: '100%', backgroundColor: (assinatura.limites.filiaisUsadas / Math.max(1, assinatura.limites.maxFiliais)) >= 1 ? '#EF4444' : '#10B981', width: `${Math.min(100, (assinatura.limites.filiaisUsadas / Math.max(1, assinatura.limites.maxFiliais)) * 100)}%` }} /></div>
                 </div>
-
-                {/* Cotações do Mês */}
                 <div style={{ backgroundColor: '#F8FAFC', padding: '14px', borderRadius: '8px', border: '1px solid #E2E8F0' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', fontWeight: 600, marginBottom: '6px' }}>
-                    <span>Cotações este Mês</span>
-                    <span>{assinatura.limites.cotacoesMesUsadas} / {assinatura.limites.maxCotacoesMes}</span>
-                  </div>
-                  <div style={{ height: '8px', backgroundColor: '#CBD5E1', borderRadius: '4px', overflow: 'hidden' }}>
-                    <div
-                      style={{
-                        height: '100%',
-                        backgroundColor: (assinatura.limites.cotacoesMesUsadas / assinatura.limites.maxCotacoesMes) >= 1 ? '#EF4444' : '#8B5CF6',
-                        width: `${Math.min(100, (assinatura.limites.cotacoesMesUsadas / assinatura.limites.maxCotacoesMes) * 100)}%`
-                      }}
-                    />
-                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', fontWeight: 600, marginBottom: '6px', gap: 8 }}><span>Cotações este Mês</span><span>{assinatura.limites.cotacoesMesUsadas} / {assinatura.limites.maxCotacoesMes}</span></div>
+                  <div style={{ height: '8px', backgroundColor: '#CBD5E1', borderRadius: '4px', overflow: 'hidden' }}><div style={{ height: '100%', backgroundColor: (assinatura.limites.cotacoesMesUsadas / Math.max(1, assinatura.limites.maxCotacoesMes)) >= 1 ? '#EF4444' : '#8B5CF6', width: `${Math.min(100, (assinatura.limites.cotacoesMesUsadas / Math.max(1, assinatura.limites.maxCotacoesMes)) * 100)}%` }} /></div>
                 </div>
-
-                {/* Produtos Cadastrados */}
                 <div style={{ backgroundColor: '#F8FAFC', padding: '14px', borderRadius: '8px', border: '1px solid #E2E8F0' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', fontWeight: 600, marginBottom: '6px' }}>
-                    <span>Produtos Cadastrados</span>
-                    <span>{(assinatura.limites.produtosUsados ?? 0).toLocaleString('pt-BR')} / {(assinatura.limites.maxProdutos ?? 10000).toLocaleString('pt-BR')}</span>
-                  </div>
-                  <div style={{ fontSize: '11.5px', color: 'var(--text-muted)' }}>
-                    Sincronizadores SINc ativos: <strong>{assinatura.limites.sincronizadoresUsados ?? 1} / {assinatura.limites.maxSincronizadores ?? 3}</strong>
-                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', fontWeight: 600, marginBottom: '6px', gap: 8 }}><span>Produtos Cadastrados</span><span>{(assinatura.limites.produtosUsados ?? 0).toLocaleString('pt-BR')} / {(assinatura.limites.maxProdutos ?? 10000).toLocaleString('pt-BR')}</span></div>
+                  <div style={{ fontSize: '11.5px', color: 'var(--text-muted)' }}>Limite conforme o plano contratado.</div>
                 </div>
               </div>
             </div>
           )}
 
-          {/* DETALHE DA PRECIFICAÇÃO DINÂMICA E SOLICITAÇÃO DE ALTERAÇÃO */}
-          <div style={{ marginTop: '24px', borderTop: '1px solid var(--border-light)', paddingTop: '20px', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '20px' }}>
+          <div style={{ marginTop: '24px', borderTop: '1px solid var(--border-light)', paddingTop: '20px', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '20px' }}>
             <div style={{ backgroundColor: '#EFF6FF', padding: '16px', borderRadius: '10px', border: '1px solid #BFDBFE' }}>
-              <div style={{ fontSize: '13px', fontWeight: 700, color: '#1E40AF', marginBottom: '10px', textTransform: 'uppercase' }}>
-                Condição Comercial & Mensalidade Vigente
-              </div>
-              <div style={{ fontSize: '13px', lineHeight: 1.8 }}>
+              <div style={{ fontSize: '13px', fontWeight: 700, color: '#1E40AF', marginBottom: '10px', textTransform: 'uppercase' }}>Condição Comercial & Mensalidade Vigente</div>
+              <div style={{ fontSize: '13px', lineHeight: 1.8, wordBreak: 'break-word' }}>
                 <div>URL Individual: <strong>nexoscompras.com.br/{assinatura.slug || 'empresa'}</strong></div>
                 <div>Faixa Comercial: <strong>{assinatura.faixaComercial || 'Essencial'}</strong></div>
                 <div>Recursos Contratados: <strong>{assinatura.moduloDescricao || 'Compras e cotações básicas'}</strong></div>
@@ -353,27 +246,21 @@ export const Assinatura: React.FC = () => {
                 <div>Mensalidade Vigente: <strong style={{ fontSize: '16px', color: 'var(--blue-primary)' }}>R$ {(assinatura.mensalidadeFinal ?? assinatura.valor).toFixed(2)}/mês</strong></div>
               </div>
             </div>
-
           </div>
         </div>
       )}
 
-      {/* SEÇÃO: HISTÓRICO DE FATURAS */}
       <div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '14px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '14px', flexWrap: 'wrap' }}>
           <FileText size={20} style={{ color: 'var(--text-muted)' }} />
-          <h2 style={{ fontSize: '18px', fontWeight: 800, color: 'var(--text-main)', margin: 0 }}>
-            Histórico Financeiro e Faturas
-          </h2>
+          <h2 style={{ fontSize: '18px', fontWeight: 800, color: 'var(--text-main)', margin: 0 }}>Histórico Financeiro e Faturas</h2>
         </div>
 
         {faturas.length === 0 ? (
-          <div style={{ backgroundColor: '#FFFFFF', border: '1px solid var(--border)', borderRadius: '12px', padding: '30px', textAlign: 'center', color: 'var(--text-muted)' }}>
-            Nenhuma fatura emitida até o momento.
-          </div>
+          <div style={{ backgroundColor: '#FFFFFF', border: '1px solid var(--border)', borderRadius: '12px', padding: '30px', textAlign: 'center', color: 'var(--text-muted)' }}>Nenhuma fatura emitida até o momento.</div>
         ) : (
-          <div style={{ backgroundColor: '#FFFFFF', border: '1px solid var(--border)', borderRadius: '12px', overflow: 'hidden' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
+          <div style={{ backgroundColor: '#FFFFFF', border: '1px solid var(--border)', borderRadius: '12px', overflowX: 'auto' }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px', minWidth: 640 }}>
               <thead>
                 <tr style={{ backgroundColor: '#F8FAFC', borderBottom: '1px solid var(--border)', textAlign: 'left', color: 'var(--text-muted)' }}>
                   <th style={{ padding: '12px 16px' }}>NÚMERO</th>
@@ -392,52 +279,14 @@ export const Assinatura: React.FC = () => {
                     <td style={{ padding: '12px 16px', fontWeight: 700 }}>R$ {fat.valor.toFixed(2)}</td>
                     <td style={{ padding: '12px 16px' }}>{new Date(fat.dataVencimento).toLocaleDateString('pt-BR')}</td>
                     <td style={{ padding: '12px 16px' }}>
-                      <span
-                        style={{
-                          backgroundColor: fat.status === 'Paga' ? '#DCFCE7' : fat.status === 'Vencida' ? '#FEE2E2' : '#FEF3C7',
-                          color: fat.status === 'Paga' ? '#166534' : fat.status === 'Vencida' ? '#991B1B' : '#92400E',
-                          padding: '3px 8px',
-                          borderRadius: '12px',
-                          fontSize: '11px',
-                          fontWeight: 700
-                        }}
-                      >
+                      <span style={{ backgroundColor: fat.status === 'Paga' ? '#DCFCE7' : fat.status === 'Vencida' ? '#FEE2E2' : '#FEF3C7', color: fat.status === 'Paga' ? '#166534' : fat.status === 'Vencida' ? '#991B1B' : '#92400E', padding: '3px 8px', borderRadius: '12px', fontSize: '11px', fontWeight: 700 }}>
                         {fat.status.toUpperCase()}
                       </span>
                     </td>
                     <td style={{ padding: '12px 16px', textAlign: 'right' }}>
-                      {fat.status === 'Pendente' ? (
-                        <button
-                          onClick={() => setFaturaAberta(fat)}
-                          style={{
-                            backgroundColor: 'var(--blue-primary)',
-                            color: '#FFF',
-                            border: 'none',
-                            padding: '6px 12px',
-                            borderRadius: '6px',
-                            fontSize: '12px',
-                            fontWeight: 600,
-                            cursor: 'pointer'
-                          }}
-                        >
-                          Pagar Fatura
-                        </button>
-                      ) : (
-                        <button
-                          onClick={() => setFaturaAberta(fat)}
-                          style={{
-                            backgroundColor: 'transparent',
-                            color: 'var(--text-muted)',
-                            border: '1px solid var(--border)',
-                            padding: '6px 10px',
-                            borderRadius: '6px',
-                            fontSize: '12px',
-                            cursor: 'pointer'
-                          }}
-                        >
-                          Ver Detalhes
-                        </button>
-                      )}
+                      <button onClick={() => setFaturaAberta(fat)} style={{ backgroundColor: fat.status === 'Pendente' ? 'var(--blue-primary)' : 'transparent', color: fat.status === 'Pendente' ? '#FFF' : 'var(--text-muted)', border: fat.status === 'Pendente' ? 'none' : '1px solid var(--border)', padding: '6px 12px', borderRadius: '6px', fontSize: '12px', fontWeight: 600, cursor: 'pointer' }}>
+                        {fat.status === 'Pendente' ? 'Pagar Fatura' : 'Ver Detalhes'}
+                      </button>
                     </td>
                   </tr>
                 ))}
@@ -447,144 +296,72 @@ export const Assinatura: React.FC = () => {
         )}
       </div>
 
-      {/* MODAL DE PAGAMENTO / DETALHE FATURA */}
       {faturaAberta && (
-        <div style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 100 }}>
-          <div style={{ backgroundColor: '#FFFFFF', borderRadius: '16px', width: '90%', maxWidth: '480px', padding: '24px', boxShadow: '0 10px 25px rgba(0,0,0,0.2)' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid var(--border-light)', paddingBottom: '12px' }}>
-              <div style={{ fontWeight: 800, fontSize: '17px', color: 'var(--text-main)' }}>
-                Fatura {faturaAberta.numero}
-              </div>
-              <button onClick={() => setFaturaAberta(null)} style={{ border: 'none', background: 'none', cursor: 'pointer' }}>
-                <XCircle size={20} color="var(--text-muted)" />
-              </button>
+        <div style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 100, padding: 12 }}>
+          <div style={{ backgroundColor: '#FFFFFF', borderRadius: '16px', width: '100%', maxWidth: '480px', padding: '20px', boxShadow: '0 10px 25px rgba(0,0,0,0.2)', maxHeight: 'calc(100vh - 24px)', overflowY: 'auto' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid var(--border-light)', paddingBottom: '12px', gap: 8 }}>
+              <div style={{ fontWeight: 800, fontSize: '17px', color: 'var(--text-main)' }}>Fatura {faturaAberta.numero}</div>
+              <button onClick={() => setFaturaAberta(null)} style={{ border: 'none', background: 'none', cursor: 'pointer' }}><XCircle size={20} color="var(--text-muted)" /></button>
             </div>
 
             <div style={{ textAlign: 'center', margin: '20px 0' }}>
               <div style={{ fontSize: '13px', color: 'var(--text-muted)' }}>Valor total</div>
-              <div style={{ fontSize: '28px', fontWeight: 800, color: 'var(--text-main)' }}>
-                R$ {faturaAberta.valor.toFixed(2)}
-              </div>
-              <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '4px' }}>
-                Vencimento em {new Date(faturaAberta.dataVencimento).toLocaleDateString('pt-BR')}
-              </div>
+              <div style={{ fontSize: '28px', fontWeight: 800, color: 'var(--text-main)' }}>R$ {faturaAberta.valor.toFixed(2)}</div>
+              <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '4px' }}>Vencimento em {new Date(faturaAberta.dataVencimento).toLocaleDateString('pt-BR')}</div>
             </div>
 
-            {/* QR CODE PIX */}
             {faturaAberta.status === 'Pendente' && (
               <div>
                 <div style={{ textAlign: 'center', marginBottom: '14px' }}>
-                  <img
-                    src={faturaAberta.pixQrCode}
-                    alt="QR Code Pix"
-                    style={{ width: '180px', height: '180px', margin: '0 auto', border: '1px solid var(--border)', borderRadius: '8px' }}
-                  />
-                  <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '6px' }}>
-                    Escaneie pelo aplicativo do seu banco
-                  </div>
+                  {faturaAberta.pixQrCode ? (
+                    <img src={faturaAberta.pixQrCode} alt="QR Code Pix" style={{ width: 'min(180px, 70vw)', height: 'min(180px, 70vw)', margin: '0 auto', border: '1px solid var(--border)', borderRadius: '8px' }} />
+                  ) : (
+                    <div style={{ width: 180, height: 180, margin: '0 auto', border: '1px solid var(--border)', borderRadius: '8px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-muted)', fontSize: 12, padding: 8 }}>QR Code indisponível. Use o Pix Copia e Cola.</div>
+                  )}
+                  <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '6px' }}>Escaneie pelo aplicativo do seu banco</div>
                 </div>
 
                 <div style={{ marginBottom: '16px' }}>
-                  <label style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>
-                    Pix Copia e Cola
-                  </label>
-                  <div style={{ display: 'flex', gap: '8px', marginTop: '4px' }}>
-                    <input
-                      readOnly
-                      value={faturaAberta.pixCopiaECola}
-                      style={{
-                        flex: 1,
-                        padding: '8px',
-                        fontSize: '11px',
-                        borderRadius: '6px',
-                        border: '1px solid var(--border)',
-                        backgroundColor: '#F8FAFC'
-                      }}
-                    />
-                    <button
-                      onClick={() => copiarPix(faturaAberta.pixCopiaECola)}
-                      style={{
-                        backgroundColor: copiadoPix ? '#10B981' : 'var(--blue-primary)',
-                        color: '#FFF',
-                        border: 'none',
-                        borderRadius: '6px',
-                        padding: '0 12px',
-                        cursor: 'pointer',
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '4px',
-                        fontSize: '12px'
-                      }}
-                    >
+                  <label style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Pix Copia e Cola</label>
+                  <div style={{ display: 'flex', gap: '8px', marginTop: '4px', flexWrap: 'wrap' }}>
+                    <input readOnly value={faturaAberta.pixCopiaECola || ''} style={{ flex: '1 1 180px', minWidth: 0, padding: '8px', fontSize: '11px', borderRadius: '6px', border: '1px solid var(--border)', backgroundColor: '#F8FAFC' }} />
+                    <button onClick={() => copiarPix(faturaAberta.pixCopiaECola)} style={{ backgroundColor: copiadoPix ? '#10B981' : 'var(--blue-primary)', color: '#FFF', border: 'none', borderRadius: '6px', padding: '8px 12px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px', fontSize: '12px', whiteSpace: 'nowrap' }}>
                       {copiadoPix ? <CheckCircle2 size={14} /> : <Copy size={14} />}
                       {copiadoPix ? 'Copiado!' : 'Copiar'}
                     </button>
                   </div>
                 </div>
 
-                {/* BOTÃO SIMULAR PAGAMENTO */}
-                <div style={{ display: 'flex', gap: '10px' }}>
-                  <button
-                    onClick={() => handlePagarFatura(faturaAberta.id, 'Pix')}
-                    disabled={processando}
-                    style={{
-                      flex: 1,
-                      backgroundColor: '#10B981',
-                      color: '#FFF',
-                      border: 'none',
-                      padding: '10px',
-                      borderRadius: '8px',
-                      fontWeight: 700,
-                      cursor: 'pointer'
-                    }}
-                  >
-                    Confirmar Pagamento Simulado
-                  </button>
+                <div style={{ background: '#FFFBEB', border: '1px solid #FDE68A', borderRadius: 8, padding: 10, fontSize: 12, color: '#92400E', marginBottom: 12 }}>
+                  A confirmação do pagamento é automática após o retorno do provedor (webhook). Após pagar, clique em “Atualizar status”.
                 </div>
+
+                <button onClick={handleAtualizarStatus} disabled={atualizandoFatura} style={{ width: '100%', backgroundColor: 'var(--blue-primary)', color: '#FFF', border: 'none', padding: '10px', borderRadius: '8px', fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
+                  <RefreshCw size={15} className={atualizandoFatura ? 'animate-spin' : ''} />
+                  {atualizandoFatura ? 'Atualizando...' : 'Já paguei — atualizar status'}
+                </button>
               </div>
             )}
 
             {faturaAberta.status === 'Paga' && (
               <div style={{ backgroundColor: '#DCFCE7', padding: '16px', borderRadius: '8px', textAlign: 'center', color: '#166534', fontWeight: 600, fontSize: '14px' }}>
                 <CheckCircle2 size={24} style={{ margin: '0 auto 6px' }} />
-                Esta fatura foi paga com sucesso em {faturaAberta.dataPagamento ? new Date(faturaAberta.dataPagamento).toLocaleDateString('pt-BR') : 'hoje'}.
+                Esta fatura foi paga com sucesso {faturaAberta.dataPagamento ? `em ${new Date(faturaAberta.dataPagamento).toLocaleDateString('pt-BR')}` : ''}.
               </div>
             )}
           </div>
         </div>
       )}
 
-      {/* MODAL DE CANCELAMENTO */}
       {modalCancelar && (
-        <div style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 100 }}>
-          <div style={{ backgroundColor: '#FFFFFF', borderRadius: '16px', width: '90%', maxWidth: '440px', padding: '24px' }}>
-            <h3 style={{ fontSize: '18px', fontWeight: 800, color: '#DC2626', margin: '0 0 10px' }}>
-              Confirmar Cancelamento de Assinatura
-            </h3>
-            <p style={{ color: 'var(--text-muted)', fontSize: '13px', marginBottom: '14px' }}>
-              Ao cancelar, você continuará tendo acesso até o fim do período já faturado.
-            </p>
-            <textarea
-              placeholder="Descreva o motivo do cancelamento..."
-              rows={3}
-              value={motivoCancelamento}
-              onChange={e => setMotivoCancelamento(e.target.value)}
-              style={{ width: '100%', padding: '10px', borderRadius: '8px', border: '1px solid var(--border)', fontSize: '13px', marginBottom: '16px' }}
-            />
-            <div style={{ display: 'flex', gap: '10px' }}>
-              <button
-                onClick={() => setModalCancelar(false)}
-                style={{ flex: 1, padding: '10px', borderRadius: '8px', border: '1px solid var(--border)', backgroundColor: '#FFF', cursor: 'pointer' }}
-              >
-                Voltar
-              </button>
-              <button
-                onClick={handleCancelarAssinatura}
-                disabled={processando}
-                style={{ flex: 1, padding: '10px', borderRadius: '8px', border: 'none', backgroundColor: '#DC2626', color: '#FFF', fontWeight: 700, cursor: 'pointer' }}
-              >
-                Confirmar Cancelamento
-              </button>
+        <div style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 100, padding: 12 }}>
+          <div style={{ backgroundColor: '#FFFFFF', borderRadius: '16px', width: '100%', maxWidth: '440px', padding: '24px', maxHeight: 'calc(100vh - 24px)', overflowY: 'auto' }}>
+            <h3 style={{ fontSize: '18px', fontWeight: 800, color: '#DC2626', margin: '0 0 10px' }}>Confirmar Cancelamento de Assinatura</h3>
+            <p style={{ color: 'var(--text-muted)', fontSize: '13px', marginBottom: '14px' }}>Ao cancelar, você continuará tendo acesso até o fim do período já faturado.</p>
+            <textarea placeholder="Descreva o motivo do cancelamento..." rows={3} value={motivoCancelamento} onChange={e => setMotivoCancelamento(e.target.value)} style={{ width: '100%', padding: '10px', borderRadius: '8px', border: '1px solid var(--border)', fontSize: '13px', marginBottom: '16px', boxSizing: 'border-box' }} />
+            <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+              <button onClick={() => setModalCancelar(false)} style={{ flex: '1 1 140px', padding: '10px', borderRadius: '8px', border: '1px solid var(--border)', backgroundColor: '#FFF', cursor: 'pointer' }}>Voltar</button>
+              <button onClick={handleCancelarAssinatura} disabled={processando} style={{ flex: '1 1 140px', padding: '10px', borderRadius: '8px', border: 'none', backgroundColor: '#DC2626', color: '#FFF', fontWeight: 700, cursor: 'pointer' }}>Confirmar Cancelamento</button>
             </div>
           </div>
         </div>
@@ -592,4 +369,3 @@ export const Assinatura: React.FC = () => {
     </div>
   );
 };
-

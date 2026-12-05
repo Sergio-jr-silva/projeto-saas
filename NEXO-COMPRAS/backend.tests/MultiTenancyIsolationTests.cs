@@ -121,7 +121,7 @@ public class MultiTenancyIsolationTests : IClassFixture<WebApplicationFactory<Pr
     {
         await RegistrarTenantAsync("DashboardTestTenant");
 
-        var loginReq = new LoginRequest("juniosergio034@gmail.com", "34777126Pe@");
+        var loginReq = new LoginRequest("juniosergio034@gmail.com", TestCredentials.MasterAdminPassword);
         var resLogin = await _client.PostAsJsonAsync("/api/auth/login", loginReq);
         Assert.Equal(HttpStatusCode.OK, resLogin.StatusCode);
 
@@ -185,7 +185,7 @@ public class MultiTenancyIsolationTests : IClassFixture<WebApplicationFactory<Pr
     public async Task ProcessoAtivacaoAgente_CodigoTemporario_ValidaUsoUnico_EEmitirCredencialExclusiva()
     {
         // 1. Admin faz login
-        var loginAdmin = await _client.PostAsJsonAsync("/api/auth/login", new LoginRequest("juniosergio034@gmail.com", "34777126Pe@"));
+        var loginAdmin = await _client.PostAsJsonAsync("/api/auth/login", new LoginRequest("juniosergio034@gmail.com", TestCredentials.MasterAdminPassword));
         var adminData = await loginAdmin.Content.ReadFromJsonAsync<LoginResponse>();
         Assert.NotNull(adminData);
 
@@ -255,7 +255,7 @@ public class MultiTenancyIsolationTests : IClassFixture<WebApplicationFactory<Pr
     public async Task AgenteRevogado_BloqueiaAcessoImediatamente()
     {
         // 1. Admin login e criação de tenant e agente
-        var loginAdmin = await _client.PostAsJsonAsync("/api/auth/login", new LoginRequest("juniosergio034@gmail.com", "34777126Pe@"));
+        var loginAdmin = await _client.PostAsJsonAsync("/api/auth/login", new LoginRequest("juniosergio034@gmail.com", TestCredentials.MasterAdminPassword));
         var adminData = await loginAdmin.Content.ReadFromJsonAsync<LoginResponse>();
         Assert.NotNull(adminData);
 

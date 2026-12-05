@@ -58,6 +58,16 @@ public class NexoDbContext : DbContext
     public DbSet<SolicitacaoAlteracaoPlano> SolicitacoesAlteracaoPlano => Set<SolicitacaoAlteracaoPlano>();
     public DbSet<LeadComercial> LeadsComerciais => Set<LeadComercial>();
 
+    // SaaS Aut?nomo
+    public DbSet<EventoPagamento> EventosPagamento => Set<EventoPagamento>();
+    public DbSet<CadastroPendente> CadastrosPendentes => Set<CadastroPendente>();
+    public DbSet<ChamadoSuporte> ChamadosSuporte => Set<ChamadoSuporte>();
+    public DbSet<MensagemChamadoSuporte> MensagensChamadoSuporte => Set<MensagemChamadoSuporte>();
+    public DbSet<AnexoChamadoSuporte> AnexosChamadoSuporte => Set<AnexoChamadoSuporte>();
+    public DbSet<ImportacaoProduto> ImportacoesProduto => Set<ImportacaoProduto>();
+    public DbSet<ImportacaoProdutoErro> ImportacaoProdutoErros => Set<ImportacaoProdutoErro>();
+    public DbSet<Notificacao> Notificacoes => Set<Notificacao>();
+
     /// <summary>Tabelas que possuem tenant_id (usadas para RLS na migration e nos testes).</summary>
     public static readonly string[] TenantTables =
     {
@@ -67,7 +77,10 @@ public class NexoDbContext : DbContext
         "acessos_fornecedor", "respostas_cotacao", "resposta_cotacao_itens", "anexos_resposta",
         "pedidos_compra", "pedido_compra_itens",
         "cotacoes_servico", "atividades_servico", "fornecedores_servico", "acessos_fornecedor_servico",
-        "propostas_servico", "proposta_servico_etapas", "anexos_servico", "ordens_servico"
+        "propostas_servico", "proposta_servico_etapas", "anexos_servico", "ordens_servico",
+        "historicos_comerciais_tenant", "transacoes_pagamento", "solicitacoes_alteracao_plano",
+        "eventos_pagamento", "chamados_suporte", "mensagens_chamado_suporte", "anexos_chamado_suporte",
+        "importacoes_produto", "importacao_produto_erros", "notificacoes", "logs_auditoria", "usuarios"
     };
 
     protected override void OnModelCreating(ModelBuilder b)
@@ -110,7 +123,7 @@ public class NexoDbContext : DbContext
         });
         b.Entity<Plano>(e => { e.Property(x => x.Nome).HasMaxLength(60); e.Property(x => x.Mensalidade).HasPrecision(12, 2); e.Property(x => x.PrecoAnual).HasPrecision(12, 2); });
         b.Entity<Assinatura>(e => { e.Property(x => x.Valor).HasPrecision(12, 2); e.HasIndex(x => x.TenantId); });
-        b.Entity<Fatura>(e => { e.Property(x => x.Valor).HasPrecision(12, 2); e.HasIndex(x => x.TenantId); e.HasIndex(x => x.Numero); });
+        b.Entity<Fatura>(e => { e.Property(x => x.Valor).HasPrecision(12, 2); e.Property(x => x.TaxaGateway).HasPrecision(12, 2); e.Property(x => x.ValorLiquido).HasPrecision(12, 2); e.Property(x => x.ValorReembolso).HasPrecision(12, 2); e.Property(x => x.GatewayPaymentId).HasMaxLength(120); e.HasIndex(x => x.TenantId); e.HasIndex(x => x.Numero); e.HasIndex(x => x.GatewayPaymentId); });
         b.Entity<Usuario>(e =>
         {
             e.HasIndex(x => x.Email).IsUnique();
@@ -430,7 +443,12 @@ public class NexoDbContext : DbContext
         {
             e.HasIndex(x => new { x.TenantId, x.DataCriacao });
             e.HasIndex(x => x.GatewayTransacaoId);
+            e.HasIndex(x => new { x.Gateway, x.GatewayEventId });
             e.Property(x => x.Valor).HasPrecision(12, 2);
+            e.Property(x => x.TaxaGateway).HasPrecision(12, 2);
+            e.Property(x => x.ValorLiquido).HasPrecision(12, 2);
+            e.Property(x => x.ValorReembolso).HasPrecision(12, 2);
+            e.Property(x => x.GatewayEventId).HasMaxLength(120);
             e.HasOne(x => x.Tenant).WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne(x => x.Fatura).WithMany().HasForeignKey(x => x.FaturaId).OnDelete(DeleteBehavior.SetNull);
             e.HasOne(x => x.Assinatura).WithMany().HasForeignKey(x => x.AssinaturaId).OnDelete(DeleteBehavior.SetNull);
@@ -441,6 +459,140 @@ public class NexoDbContext : DbContext
             e.HasIndex(x => new { x.TenantId, x.DataCriacao });
             e.HasOne(x => x.Tenant).WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Cascade);
         });
+        b.Entity<SolicitacaoAlteracaoPlano>(e =>
+        {
+            e.HasIndex(x => new { x.TenantId, x.DataCriacao });
+            e.HasOne(x => x.Tenant).WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<EventoPagamento>(e =>
+        {
+            e.ToTable("eventos_pagamento");
+            e.HasIndex(x => new { x.Gateway, x.GatewayEventId }).IsUnique();
+            e.HasIndex(x => new { x.TenantId, x.RecebidoEm });
+            e.HasIndex(x => x.FaturaId);
+            e.Property(x => x.Gateway).HasMaxLength(40).IsRequired();
+            e.Property(x => x.GatewayEventId).HasMaxLength(120).IsRequired();
+            e.Property(x => x.TipoEvento).HasMaxLength(80);
+            e.Property(x => x.StatusProcessamento).HasMaxLength(30);
+            e.Property(x => x.PayloadJson).HasColumnType("text");
+            e.Property(x => x.ErroProcessamento).HasMaxLength(1000);
+            e.HasOne(x => x.Tenant).WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(x => x.Fatura).WithMany().HasForeignKey(x => x.FaturaId).OnDelete(DeleteBehavior.SetNull);
+            e.HasOne(x => x.TransacaoPagamento).WithMany().HasForeignKey(x => x.TransacaoPagamentoId).OnDelete(DeleteBehavior.SetNull);
+        });
+
+        b.Entity<CadastroPendente>(e =>
+        {
+            e.ToTable("cadastros_pendentes");
+            e.HasIndex(x => x.Cnpj).IsUnique();
+            e.HasIndex(x => x.GatewayPaymentId).IsUnique().HasFilter("\"GatewayPaymentId\" <> ''");
+            e.Property(x => x.RazaoSocial).HasMaxLength(200).IsRequired();
+            e.Property(x => x.NomeFantasia).HasMaxLength(200);
+            e.Property(x => x.Cnpj).HasMaxLength(14).IsRequired();
+            e.Property(x => x.Email).HasMaxLength(150);
+            e.Property(x => x.Telefone).HasMaxLength(30);
+            e.Property(x => x.AdminNome).HasMaxLength(150);
+            e.Property(x => x.AdminEmail).HasMaxLength(150);
+            e.Property(x => x.AdminSenhaHash).HasMaxLength(100);
+            e.Property(x => x.Uf).HasMaxLength(2);
+            e.Property(x => x.Slug).HasMaxLength(80);
+            e.Property(x => x.Valor).HasPrecision(12, 2);
+            e.Property(x => x.Status).HasMaxLength(30);
+            e.Property(x => x.GatewayPaymentId).HasMaxLength(120);
+            e.Property(x => x.GatewayCustomerId).HasMaxLength(120);
+            e.Property(x => x.PixQrCode).HasColumnType("text");
+            e.Property(x => x.PixCopiaECola).HasColumnType("text");
+            e.Property(x => x.UrlPagamento).HasMaxLength(500);
+            e.Property(x => x.Erro).HasMaxLength(1000);
+        });
+
+        b.Entity<ChamadoSuporte>(e =>
+        {
+            e.ToTable("chamados_suporte");
+            e.HasIndex(x => x.Protocolo).IsUnique();
+            e.HasIndex(x => new { x.TenantId, x.DataCriacao });
+            e.HasIndex(x => new { x.TenantId, x.Status });
+            e.Property(x => x.Protocolo).HasMaxLength(20).IsRequired();
+            e.Property(x => x.Assunto).HasMaxLength(200).IsRequired();
+            e.Property(x => x.Categoria).HasMaxLength(80);
+            e.Property(x => x.Descricao).HasColumnType("text");
+            e.Property(x => x.Status).HasMaxLength(30).IsRequired();
+            e.Property(x => x.Prioridade).HasMaxLength(20);
+            e.Property(x => x.EmpresaNome).HasMaxLength(200);
+            e.Property(x => x.EmpresaCnpj).HasMaxLength(20);
+            e.Property(x => x.UsuarioNome).HasMaxLength(150);
+            e.Property(x => x.UsuarioEmail).HasMaxLength(150);
+            e.Property(x => x.PaginaOrigem).HasMaxLength(300);
+            e.Property(x => x.VersaoApp).HasMaxLength(40);
+            e.Property(x => x.ObservacoesInternas).HasColumnType("text");
+            e.HasOne(x => x.Tenant).WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(x => x.Usuario).WithMany().HasForeignKey(x => x.UsuarioId).OnDelete(DeleteBehavior.SetNull);
+        });
+
+        b.Entity<MensagemChamadoSuporte>(e =>
+        {
+            e.ToTable("mensagens_chamado_suporte");
+            e.HasIndex(x => new { x.TenantId, x.ChamadoSuporteId, x.DataCriacao });
+            e.Property(x => x.AutorNome).HasMaxLength(150);
+            e.Property(x => x.AutorEmail).HasMaxLength(150);
+            e.Property(x => x.TipoAutor).HasMaxLength(20);
+            e.Property(x => x.Mensagem).HasColumnType("text").IsRequired();
+            e.Property(x => x.Canal).HasMaxLength(20);
+            e.Property(x => x.MetadataJson).HasColumnType("text");
+            e.HasOne(x => x.Chamado).WithMany(c => c.Mensagens).HasForeignKey(x => x.ChamadoSuporteId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<AnexoChamadoSuporte>(e =>
+        {
+            e.ToTable("anexos_chamado_suporte");
+            e.HasIndex(x => new { x.TenantId, x.ChamadoSuporteId });
+            e.Property(x => x.NomeArquivo).HasMaxLength(255);
+            e.Property(x => x.ContentType).HasMaxLength(120);
+            e.Property(x => x.CaminhoStorage).HasMaxLength(500);
+            e.HasOne(x => x.Chamado).WithMany(c => c.Anexos).HasForeignKey(x => x.ChamadoSuporteId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(x => x.Mensagem).WithMany().HasForeignKey(x => x.MensagemChamadoSuporteId).OnDelete(DeleteBehavior.SetNull);
+        });
+
+        b.Entity<ImportacaoProduto>(e =>
+        {
+            e.ToTable("importacoes_produto");
+            e.HasIndex(x => new { x.TenantId, x.DataCriacao });
+            e.Property(x => x.NomeArquivo).HasMaxLength(255);
+            e.Property(x => x.TipoArquivo).HasMaxLength(20);
+            e.Property(x => x.Status).HasMaxLength(40);
+            e.Property(x => x.Mensagem).HasMaxLength(1000);
+            e.Property(x => x.ResumoJson).HasColumnType("text");
+            e.HasOne(x => x.Tenant).WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<ImportacaoProdutoErro>(e =>
+        {
+            e.ToTable("importacao_produto_erros");
+            e.HasIndex(x => new { x.TenantId, x.ImportacaoProdutoId });
+            e.Property(x => x.Coluna).HasMaxLength(120);
+            e.Property(x => x.Valor).HasMaxLength(500);
+            e.Property(x => x.Mensagem).HasMaxLength(1000);
+            e.Property(x => x.DadosLinhaJson).HasColumnType("text");
+            e.HasOne(x => x.Importacao).WithMany(i => i.Erros).HasForeignKey(x => x.ImportacaoProdutoId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<Notificacao>(e =>
+        {
+            e.ToTable("notificacoes");
+            e.HasIndex(x => new { x.TenantId, x.UsuarioId, x.Lida, x.DataCriacao });
+            e.Property(x => x.Tipo).HasMaxLength(60);
+            e.Property(x => x.Titulo).HasMaxLength(200);
+            e.Property(x => x.Mensagem).HasMaxLength(2000);
+            e.Property(x => x.Link).HasMaxLength(500);
+            e.Property(x => x.ReferenciaTipo).HasMaxLength(60);
+            e.Property(x => x.ReferenciaId).HasMaxLength(80);
+            e.Property(x => x.MetadataJson).HasColumnType("text");
+            e.HasOne(x => x.Tenant).WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(x => x.Usuario).WithMany().HasForeignKey(x => x.UsuarioId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        
 
         // ---- Filtros globais (1ª camada de isolamento; o RLS do PostgreSQL é a 2ª) ----
         b.Entity<Assinatura>().HasQueryFilter(e => _t.BypassRls || e.TenantId == _t.CurrentTenantId);
@@ -483,6 +635,15 @@ public class NexoDbContext : DbContext
         b.Entity<HistoricoComercialTenant>().HasQueryFilter(e => _t.BypassRls || e.TenantId == _t.CurrentTenantId);
         b.Entity<TransacaoPagamento>().HasQueryFilter(e => _t.BypassRls || e.TenantId == _t.CurrentTenantId);
         b.Entity<SolicitacaoAlteracaoPlano>().HasQueryFilter(e => _t.BypassRls || e.TenantId == _t.CurrentTenantId);
+
+        // SaaS Aut?nomo
+        b.Entity<EventoPagamento>().HasQueryFilter(e => _t.BypassRls || e.TenantId == _t.CurrentTenantId);
+        b.Entity<ChamadoSuporte>().HasQueryFilter(e => _t.BypassRls || e.TenantId == _t.CurrentTenantId);
+        b.Entity<MensagemChamadoSuporte>().HasQueryFilter(e => _t.BypassRls || e.TenantId == _t.CurrentTenantId);
+        b.Entity<AnexoChamadoSuporte>().HasQueryFilter(e => _t.BypassRls || e.TenantId == _t.CurrentTenantId);
+        b.Entity<ImportacaoProduto>().HasQueryFilter(e => _t.BypassRls || e.TenantId == _t.CurrentTenantId);
+        b.Entity<ImportacaoProdutoErro>().HasQueryFilter(e => _t.BypassRls || e.TenantId == _t.CurrentTenantId);
+        b.Entity<Notificacao>().HasQueryFilter(e => _t.BypassRls || e.TenantId == _t.CurrentTenantId);
     }
 
     public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)

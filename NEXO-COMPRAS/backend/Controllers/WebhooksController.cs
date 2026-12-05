@@ -1,5 +1,8 @@
+using System.Security.Cryptography;
+using System.Text;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Nexo.Api.DTOs;
 using Nexo.Api.Services;
 
@@ -8,29 +11,53 @@ namespace Nexo.Api.Controllers;
 [ApiController]
 [Route("api/[controller]")]
 [AllowAnonymous]
-public class WebhooksController(IAssinaturaService assinaturaService) : ControllerBase
+public class WebhooksController(IAssinaturaService assinaturaService, ILogger<WebhooksController> logger) : ControllerBase
 {
     [HttpPost("pagamentos")]
-    public async Task<IActionResult> ProcessarWebhookPagamento([FromBody] WebhookPagamentoPayload payload)
+    [EnableRateLimiting("webhook")]
+    public async Task<IActionResult> ProcessarWebhookPagamento([FromBody] AsaasWebhookPayload? payload)
     {
         var configuredSecret = Environment.GetEnvironmentVariable("PAYMENT_WEBHOOK_SECRET");
-        if (!string.IsNullOrWhiteSpace(configuredSecret))
+        if (string.IsNullOrWhiteSpace(configuredSecret))
         {
-            if (!Request.Headers.TryGetValue("X-Webhook-Token", out var headerToken) ||
-                !string.Equals(headerToken.ToString(), configuredSecret, StringComparison.Ordinal))
-            {
-                return Unauthorized(new { erro = "Assinatura de webhook inválida ou não autorizada." });
-            }
+            logger.LogError("Webhook de pagamento recusado: PAYMENT_WEBHOOK_SECRET não está configurada.");
+            return StatusCode(StatusCodes.Status503ServiceUnavailable, new { erro = "Webhook de pagamento não configurado." });
         }
 
-        if (payload == null || string.IsNullOrWhiteSpace(payload.Evento))
+        if (!Request.Headers.TryGetValue("asaas-access-token", out var token)
+            || !FixedTimeEquals(token.ToString(), configuredSecret))
+            return Unauthorized(new { erro = "Autenticação do webhook inválida." });
+
+        if (payload?.Payment == null || string.IsNullOrWhiteSpace(payload.EventId)
+            || string.IsNullOrWhiteSpace(payload.Event) || string.IsNullOrWhiteSpace(payload.Payment.Id))
             return BadRequest(new { erro = "Payload de webhook inválido." });
 
-        var processado = await assinaturaService.ProcessarWebhookAsync(payload);
+        if (!payload.Event.StartsWith("PAYMENT_", StringComparison.Ordinal))
+            return Ok(new { ok = true, ignorado = true });
+
+        var internalPayload = new WebhookPagamentoPayload(
+            payload.Event,
+            payload.Payment.Id,
+            string.Empty,
+            0m,
+            string.Empty,
+            DateTime.UtcNow,
+            payload.EventId,
+            payload.Payment.ExternalReference);
+
+        var processado = await assinaturaService.ProcessarWebhookAsync(internalPayload);
         if (!processado)
             return NotFound(new { erro = "Fatura ou transação não encontrada para processamento." });
 
         return Ok(new { ok = true, processado = true, timestamp = DateTime.UtcNow });
+    }
+
+    private static bool FixedTimeEquals(string supplied, string expected)
+    {
+        var suppliedBytes = Encoding.UTF8.GetBytes(supplied);
+        var expectedBytes = Encoding.UTF8.GetBytes(expected);
+        return suppliedBytes.Length == expectedBytes.Length
+            && CryptographicOperations.FixedTimeEquals(suppliedBytes, expectedBytes);
     }
 }
 

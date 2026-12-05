@@ -14,7 +14,8 @@ import {
   ChevronRight,
   ChevronsLeft,
   ChevronsRight,
-  X
+  X,
+  Upload
 } from 'lucide-react';
 
 type ProdutoForm = {
@@ -309,7 +310,7 @@ export const Produtos: React.FC = () => {
             Produtos e Monitoramento de Estoque
           </h1>
           <p style={{ fontSize: '14px', color: 'var(--text-muted)' }}>
-            Catálogo unificado integrado ao Firebird ERP ({total} itens registrados).
+            Catálogo de produtos da empresa ({total} itens registrados).
           </p>
         </div>
 
@@ -320,6 +321,9 @@ export const Produtos: React.FC = () => {
             </button>
           )}
 
+          <button onClick={() => navigate('importar')} className="btn btn-secondary">
+            <Upload size={16} /> Importar planilha
+          </button>
           <button onClick={abrirModalCriar} className="btn btn-secondary">
             <Plus size={16} /> Cadastrar Manualmente
           </button>
@@ -387,7 +391,7 @@ export const Produtos: React.FC = () => {
               ) : produtos.length === 0 ? (
                 <tr>
                   <td colSpan={11} style={{ textAlign: 'center', padding: '40px', color: 'var(--text-muted)' }}>
-                    Nenhum produto encontrado. Sincronize com o ERP Firebird ou cadastre manualmente.
+                    Nenhum produto encontrado. Cadastre manualmente ou use a importação por planilha (em breve).
                   </td>
                 </tr>
               ) : (

@@ -136,10 +136,14 @@ public class RelatoriosController : ControllerBase
         [FromQuery] DateTime? dataInicio,
         [FromQuery] DateTime? dataFim)
     {
+        if (!_tenant.CurrentTenantId.HasValue || _tenant.CurrentTenantId.Value == Guid.Empty)
+            return Unauthorized(new { erro = "Nenhuma empresa associada ao contexto." });
+        var tenantId = _tenant.CurrentTenantId.Value;
+
         var q = _db.Cotacoes
             .Include(c => c.Itens)
             .Include(c => c.Fornecedores).ThenInclude(f => f.Fornecedor)
-            .Where(c => c.Status == "Aprovada")
+            .Where(c => c.TenantId == tenantId && c.Status == "Aprovada")
             .AsNoTracking()
             .AsQueryable();
 
@@ -152,7 +156,7 @@ public class RelatoriosController : ControllerBase
         var cotacoes = await q.OrderByDescending(c => c.DataCriacao).ToListAsync();
 
         var servicosContratados = await _db.CotacoesServico
-            .Where(c => c.Status == "Contratada")
+            .Where(c => c.TenantId == tenantId && c.Status == "Contratada")
             .AsNoTracking()
             .ToListAsync();
         var economiaServicos = servicosContratados.Sum(c => c.EconomiaRealizada);

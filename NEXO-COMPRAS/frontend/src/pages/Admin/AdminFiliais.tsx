@@ -29,11 +29,6 @@ export const AdminFiliais: React.FC = () => {
     carregarFiliais();
   }, []);
 
-  const copiarToken = (token: string) => {
-    navigator.clipboard.writeText(token);
-    setCopiadoToken(token);
-    setTimeout(() => setCopiadoToken(null), 2000);
-  };
 
   const criarFilial = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -102,20 +97,19 @@ export const AdminFiliais: React.FC = () => {
                 <th>Filial / Código</th>
                 <th>Empresa Cliente</th>
                 <th>CNPJ / Localização</th>
-                <th>Token da Filial (FLK)</th>
                 <th>Status</th>
               </tr>
             </thead>
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={5} style={{ textAlign: 'center', padding: '30px', color: 'var(--text-muted)' }}>
+                  <td colSpan={4} style={{ textAlign: 'center', padding: '30px', color: 'var(--text-muted)' }}>
                     Carregando filiais...
                   </td>
                 </tr>
               ) : filiaisFiltradas.length === 0 ? (
                 <tr>
-                  <td colSpan={5} style={{ textAlign: 'center', padding: '30px', color: 'var(--text-muted)' }}>
+                  <td colSpan={4} style={{ textAlign: 'center', padding: '30px', color: 'var(--text-muted)' }}>
                     {filiais.length === 0
                       ? 'Nenhuma filial cadastrada na plataforma ainda. Use o cadastro de empresas para provisionar novas lojas.'
                       : 'Nenhuma filial encontrada com os termos de busca informados.'}
@@ -143,21 +137,6 @@ export const AdminFiliais: React.FC = () => {
                           {f.cidade} / {f.uf}
                         </div>
                       )}
-                    </td>
-                    <td>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                        <code style={{ fontSize: '12px', backgroundColor: '#F1F5F9', padding: '3px 6px', borderRadius: '4px' }}>
-                          {f.token}
-                        </code>
-                        <button
-                          type="button"
-                          onClick={() => copiarToken(f.token)}
-                          title="Copiar token"
-                          style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)', padding: '4px' }}
-                        >
-                          {copiadoToken === f.token ? <Check size={14} color="var(--green)" /> : <Copy size={14} />}
-                        </button>
-                      </div>
                     </td>
                     <td>
                       <span className={`badge ${f.ativa ? 'badge-green' : 'badge-red'}`}>
@@ -211,20 +190,6 @@ export const AdminFiliais: React.FC = () => {
                 <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
                   CNPJ: {f.cnpj || '—'} {f.cidade ? `• ${f.cidade}/${f.uf}` : ''}
                 </div>
-
-                {f.token && (
-                  <div style={{ padding: '8px 10px', backgroundColor: 'var(--bg-page)', borderRadius: '6px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '4px' }}>
-                    <code style={{ fontSize: '11.5px', fontFamily: 'monospace' }}>{f.token}</code>
-                    <button
-                      type="button"
-                      onClick={() => copiarToken(f.token)}
-                      className="btn btn-secondary"
-                      style={{ minHeight: '34px', padding: '4px 10px', fontSize: '11.5px' }}
-                    >
-                      {copiadoToken === f.token ? <Check size={14} color="var(--green)" /> : <Copy size={14} />} Copiar
-                    </button>
-                  </div>
-                )}
               </div>
             ))
           )}

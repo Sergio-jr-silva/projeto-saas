@@ -1,21 +1,42 @@
-# Landing page comercial do Nexo Compras
+# Landing Page Nexo Compras (SaaS Autônomo)
 
-Projeto HTML, CSS e JavaScript estático, separado da aplicação operacional. Inclui a identidade vetorial aprovada em `assets/logo-comercial.svg`, 12 seções de conteúdo e layout responsivo.
+Landing page comercial estática do Nexo Compras, preparada para o modelo SaaS autônomo.
 
-## Executar localmente
+## O que esta landing faz
+- Apresenta o produto, benefícios e funcionalidades reais.
+- Exibe planos carregados dinamicamente de `GET {API_URL}/api/planos/publicos` (com fallback informativo configurável).
+- Direciona o CTA para cadastro/checkout no app (`/cadastro?plano=...`).
+- Publica suporte oficial exclusivamente por e-mail: `suporte@nexoscompras.com.br`.
+- Inclui Termos de Uso e Política de Privacidade com estrutura SaaS B2B/LGPD (com campos do controlador/DPO para preenchimento antes da publicação oficial).
 
-Na pasta `NEXO-COMPRAS/landing-page`, rode `python -m http.server 8080` e acesse `http://localhost:8080`.
+## Arquivos
+- `index.html` — página principal.
+- `styles.css` — estilos responsivos (320px a 1920px).
+- `script.js` — menu mobile, links de cadastro, carregamento de planos da API, ano do rodapé.
+- `config.js` — configuração de `API_URL`, `APP_URL`, e-mail de suporte e fallback de planos.
+- `privacy.html` — Política de Privacidade.
+- `terms.html` — Termos de Uso.
+- `assets/` — logos/imagens.
 
-## Captação de demonstrações
+## Configuração
+Edite `config.js`:
 
-O formulário valida os sete campos, mascara/valida o WhatsApp, exige consentimento, protege o botão contra duplicação e usa um campo honeypot. O endpoint não foi configurado (`config.js` contém string vazia), então os dados não saem do navegador e o formulário informa que não houve envio. Para ativar, configure `window.NEXO_LEAD_ENDPOINT` com um serviço aprovado que grave consentimento e timestamp, valide servidor a servidor, aplique limite contra spam, configure CORS para o domínio, política de retenção e controles de acesso.
+```js
+window.NEXO_CONFIG = {
+  API_URL: "https://api.nexoscompras.com.br", // base da API
+  APP_URL: "https://app.nexoscompras.com.br",  // base do app (cadastro/login)
+  SUPPORT_EMAIL: "suporte@nexoscompras.com.br",
+  PLANS_FALLBACK: [ /* fallback informativo quando API indisponível */ ]
+};
+```
 
-Antes de coletar leads, confirme a razão social/controlador, contato para direitos LGPD, prazo de retenção e procedimento de exclusão e atualize `privacy.html`. Esse dado e o endpoint de captação não constavam dos materiais disponíveis, por isso não foram inventados.
+Se `API_URL`/`APP_URL` ficarem vazios, o script tenta detectar automaticamente pelo domínio.
 
-O Instagram documentado é `@nexocompras`; a página usa o link comercial de WhatsApp fornecido pelo usuário. Confirme a titularidade do número antes de publicar.
+## Observações
+- Sem WhatsApp e sem fluxo de captação por formulário comercial.
+- Sem menções a SINc, sincronizador local ou ERP Firebird.
+- Os planos devem vir da API em produção; o fallback não deve ser tratado como preço definitivo.
+- Antes da publicação oficial, preencher Razão Social/CNPJ/Endereço/DPO em `privacy.html` e `terms.html`.
 
-## Publicação proposta
-
-Pode ser hospedada como site estático independente em um subdomínio comercial. Nenhum DNS foi alterado e o site não foi publicado. Antes da publicação, configurar o endpoint e o aviso de privacidade; validar em 320–480 px, 768–1024 px e desktop.
-
-Os painéis são mockups visuais com dados de exemplo, sem métricas, clientes ou resultados de negócio apresentados como reais.
+## Publicação
+Pode ser publicada como site estático (Nginx/Cloudflare/hosting estático). Garanta que `/cadastro` e `/login` apontem para o app (ou configure `APP_URL`).

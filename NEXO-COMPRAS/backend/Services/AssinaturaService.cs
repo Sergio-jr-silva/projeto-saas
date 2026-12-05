@@ -2,11 +2,15 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
+using System.Data;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 using Nexo.Api.Data;
 using Nexo.Api.DTOs;
 using Nexo.Api.Models;
+using Nexo.Api.MultiTenancy;
+using Nexo.Api.Security;
 
 namespace Nexo.Api.Services;
 
@@ -17,15 +21,20 @@ public interface IAssinaturaService
     Task<bool> CancelarAssinaturaAsync(Guid tenantId, string motivo);
     Task<bool> ReativarAssinaturaAsync(Guid tenantId);
     Task<List<FaturaDto>> ListarFaturasAsync(Guid tenantId);
-    Task<FaturaDto?> PagarFaturaAsync(Guid tenantId, Guid faturaId, string metodo);
     Task<bool> ProcessarWebhookAsync(WebhookPagamentoPayload payload);
-    Task<(bool Permitido, string Mensagem)> ValidarLimiteAsync(Guid tenantId, string tipoRecurso);
+    Task<(bool Permitido, string Mensagem)> ValidarLimiteAsync(Guid tenantId, string tipoRecurso, int quantidadeSolicitada = 1);
     Task<SolicitacaoAlteracaoPlano> SolicitarAlteracaoPlanoAsync(Guid tenantId, Guid? usuarioId, string usuarioNome, SolicitarAlteracaoPlanoRequest req);
     Task<List<SolicitacaoAlteracaoPlano>> ListarSolicitacoesTenantAsync(Guid tenantId);
     Task<List<HistoricoComercialDto>> ListarHistoricoComercialTenantAsync(Guid tenantId);
 }
 
-public class AssinaturaService(NexoDbContext db, IPrecificacaoService precificacaoService) : IAssinaturaService
+public class AssinaturaService(
+    NexoDbContext db,
+    IPrecificacaoService precificacaoService,
+    IPaymentGateway? paymentGateway = null,
+    IEmailService? emailService = null,
+    ITenantContext? tenantContext = null,
+    ILogger<AssinaturaService>? logger = null) : IAssinaturaService
 {
     public async Task<AssinaturaDetalheDto> ObterAssinaturaAtualAsync(Guid tenantId)
     {
@@ -116,98 +125,118 @@ public class AssinaturaService(NexoDbContext db, IPrecificacaoService precificac
 
     public async Task<FaturaDto> RealizarCheckoutAsync(Guid tenantId, CheckoutAssinaturaRequest req)
     {
-        var plano = await db.Planos.FindAsync(req.PlanoId)
-                    ?? await db.Planos.Where(p => p.Ativo).OrderBy(p => p.Mensalidade).FirstOrDefaultAsync();
-        if (plano == null) throw new ArgumentException("Plano comercial não encontrado.");
+        if (!string.Equals(req.FormaPagamento, "Pix", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("No momento, o checkout aceita somente pagamento via Pix.");
+
+        var tenant = await db.Tenants.FirstOrDefaultAsync(t => t.Id == tenantId)
+            ?? throw new InvalidOperationException("Empresa não encontrada.");
+        if (!CnpjValidator.IsValid(tenant.Cnpj))
+            throw new InvalidOperationException("O CNPJ cadastrado precisa ser validado antes de criar a cobrança.");
+
+        var plano = await db.Planos.FirstOrDefaultAsync(p => p.Id == req.PlanoId && p.Ativo)
+                    ?? throw new ArgumentException("Plano comercial não encontrado ou inativo.");
 
         var precificacao = await precificacaoService.ObterPrecificacaoTenantAsync(tenantId);
         var ciclo = req.Ciclo?.Equals("Anual", StringComparison.OrdinalIgnoreCase) == true ? "Anual" : "Mensal";
         var valorMensal = precificacao.MensalidadeFinal > 0 ? precificacao.MensalidadeFinal : plano.Mensalidade;
-        var valor = ciclo == "Anual" ? Math.Round(valorMensal * 10m, 2) : valorMensal;
+        var valor = ciclo == "Anual"
+            ? plano.PrecoAnual > 0m ? plano.PrecoAnual : Math.Round(valorMensal * 12m, 2)
+            : valorMensal;
 
         var assinatura = await db.Assinaturas
             .OrderByDescending(a => a.DataCriacao)
             .FirstOrDefaultAsync(a => a.TenantId == tenantId);
 
         var agora = DateTime.UtcNow;
-        var duracaoDias = ciclo == "Anual" ? 365 : 30;
-
         if (assinatura == null)
         {
             assinatura = new Assinatura
             {
                 TenantId = tenantId,
-                PlanoId = plano.Id,
-                Status = "Ativa",
+                PlanoId = tenant.PlanoId ?? plano.Id,
+                Status = "Pendente",
                 Ciclo = ciclo,
                 Valor = valor,
                 DataInicio = agora,
-                DataFim = agora.AddDays(duracaoDias),
-                DataRenovacao = agora.AddDays(duracaoDias),
-                FormaPagamento = req.FormaPagamento,
-                Gateway = "GatewayDesacoplado",
-                GatewayAssinaturaId = $"sub_nexo_{Guid.NewGuid():N}"[..20]
+                FormaPagamento = "Pix",
+                Gateway = "Asaas"
             };
             db.Assinaturas.Add(assinatura);
         }
         else
         {
-            assinatura.PlanoId = plano.Id;
             assinatura.Ciclo = ciclo;
             assinatura.Valor = valor;
-            assinatura.FormaPagamento = req.FormaPagamento;
-            assinatura.DataCancelamento = null;
-            assinatura.MotivoCancelamento = string.Empty;
-            assinatura.DataRenovacao = agora.AddDays(duracaoDias);
-            assinatura.DataFim = agora.AddDays(duracaoDias);
+            assinatura.FormaPagamento = "Pix";
         }
 
-        var tenant = await db.Tenants.FindAsync(tenantId);
-        if (tenant != null)
+        var fatura = await db.Faturas.FirstOrDefaultAsync(f =>
+            f.TenantId == tenantId && f.AssinaturaId == assinatura.Id && f.PlanoContratadoId == plano.Id
+            && f.Status == "Pendente" && f.DataVencimento > agora);
+        if (fatura == null)
         {
-            tenant.PlanoId = plano.Id;
-            tenant.Status = "Ativo";
-            tenant.DataExpiracao = agora.AddDays(duracaoDias + 5);
+            fatura = new Fatura
+            {
+                TenantId = tenantId,
+                AssinaturaId = assinatura.Id,
+                PlanoContratadoId = plano.Id,
+                Numero = $"FAT-{agora:yyyyMMdd}-{Guid.NewGuid():N}"[..21],
+                Descricao = $"Assinatura Nexo Compras ({ciclo})",
+                Valor = valor,
+                Status = "Pendente",
+                DataEmissao = agora,
+                DataVencimento = agora.AddDays(1),
+                DataExpiracaoPagamento = agora.AddDays(1),
+                MetodoPagamento = "Pix"
+            };
+            db.Faturas.Add(fatura);
+            db.TransacoesPagamento.Add(new TransacaoPagamento
+            {
+                TenantId = tenantId,
+                FaturaId = fatura.Id,
+                AssinaturaId = assinatura.Id,
+                Gateway = "Asaas",
+                Evento = "fatura.criada",
+                Valor = valor,
+                Status = "Pendente",
+                MetodoPagamento = "Pix",
+                PayloadJson = JsonSerializer.Serialize(new { fatura.Numero, plano.Id, ciclo, valor })
+            });
         }
-
-        // Cria a fatura pendente de confirmação (sem inventar pagamento confirmado)
-        var faturaNumero = $"FAT-{agora:yyyyMMdd}-{Random.Shared.Next(1000, 9999)}";
-        var transacaoId = $"trx_{Guid.NewGuid():N}"[..22];
-        var fatura = new Fatura
-        {
-            TenantId = tenantId,
-            AssinaturaId = assinatura.Id,
-            Numero = faturaNumero,
-            Descricao = $"Mensalidade Nexo Compras SaaS — {precificacao.ModuloDescricao} ({ciclo})",
-            Valor = valor,
-            Status = "Pendente",
-            DataEmissao = agora,
-            DataVencimento = agora.AddDays(5),
-            DataPagamento = null,
-            MetodoPagamento = req.FormaPagamento,
-            PixQrCode = string.Empty,
-            PixCopiaECola = string.Empty,
-            UrlBoleto = string.Empty,
-            GatewayTransacaoId = transacaoId
-        };
-        db.Faturas.Add(fatura);
-
-        db.TransacoesPagamento.Add(new TransacaoPagamento
-        {
-            TenantId = tenantId,
-            FaturaId = fatura.Id,
-            AssinaturaId = assinatura.Id,
-            Gateway = "GatewayDesacoplado",
-            GatewayTransacaoId = transacaoId,
-            Evento = "fatura.gerada",
-            Valor = valor,
-            Status = "Pendente",
-            MetodoPagamento = req.FormaPagamento,
-            PayloadJson = JsonSerializer.Serialize(new { faturaNumero, ciclo, valor, formaPagamento = req.FormaPagamento })
-        });
 
         await db.SaveChangesAsync();
-        return ToFaturaDto(fatura);
+        if (!string.IsNullOrWhiteSpace(fatura.GatewayPaymentId))
+            return ToFaturaDto(fatura);
+
+        try
+        {
+            if (paymentGateway == null) throw new InvalidOperationException("Gateway Pix não configurado.");
+            var charge = await paymentGateway.CreatePixChargeAsync(new PixChargeRequest(
+                string.IsNullOrWhiteSpace(tenant.NomeFantasia) ? tenant.RazaoSocial : tenant.NomeFantasia,
+                tenant.Email,
+                tenant.Cnpj,
+                tenant.Telefone,
+                fatura.Valor,
+                fatura.Descricao,
+                $"fatura:{fatura.Id:D}",
+                DateTime.UtcNow.Date.AddDays(1)));
+            fatura.GatewayPaymentId = charge.PaymentId;
+            fatura.GatewayTransacaoId = charge.PaymentId;
+            fatura.PixQrCode = charge.EncodedQrCode;
+            fatura.PixCopiaECola = charge.CopyAndPaste;
+            fatura.UrlBoleto = charge.InvoiceUrl ?? "";
+            fatura.DataExpiracaoPagamento = charge.ExpiresAt;
+            var transaction = await db.TransacoesPagamento.FirstAsync(t => t.FaturaId == fatura.Id && t.Evento == "fatura.criada");
+            transaction.GatewayTransacaoId = charge.PaymentId;
+            transaction.PayloadJson = JsonSerializer.Serialize(new { charge.Gateway, charge.PaymentId, charge.Status });
+            await db.SaveChangesAsync();
+            return ToFaturaDto(fatura);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or HttpRequestException or TaskCanceledException)
+        {
+            logger?.LogError(ex, "Não foi possível gerar a cobrança Pix da fatura {FaturaId}.", fatura.Id);
+            return ToFaturaDto(fatura, "A fatura foi registrada, mas o gateway não gerou o Pix. Verifique a configuração e tente novamente.");
+        }
     }
 
     public async Task<bool> CancelarAssinaturaAsync(Guid tenantId, string motivo)
@@ -257,135 +286,320 @@ public class AssinaturaService(NexoDbContext db, IPrecificacaoService precificac
             .OrderByDescending(f => f.DataEmissao)
             .ToListAsync();
 
-        return faturas.Select(ToFaturaDto).ToList();
-    }
-
-    public async Task<FaturaDto?> PagarFaturaAsync(Guid tenantId, Guid faturaId, string metodo)
-    {
-        var fatura = await db.Faturas.FirstOrDefaultAsync(f => f.TenantId == tenantId && f.Id == faturaId);
-        if (fatura == null) return null;
-
-        fatura.Status = "Paga";
-        fatura.DataPagamento = DateTime.UtcNow;
-        if (!string.IsNullOrWhiteSpace(metodo)) fatura.MetodoPagamento = metodo;
-
-        var assinatura = await db.Assinaturas.FirstOrDefaultAsync(a => a.TenantId == tenantId && a.Id == fatura.AssinaturaId);
-        if (assinatura != null)
-        {
-            assinatura.Status = "Ativa";
-            var dias = assinatura.Ciclo == "Anual" ? 365 : 30;
-            assinatura.DataRenovacao = DateTime.UtcNow.AddDays(dias);
-            assinatura.DataFim = DateTime.UtcNow.AddDays(dias);
-        }
-
-        var tenant = await db.Tenants.FindAsync(tenantId);
-        if (tenant != null)
-        {
-            tenant.Status = "Ativo";
-            tenant.SituacaoFinanceira = "Regular";
-            tenant.ProximoVencimento = DateTime.UtcNow.AddDays(30);
-            tenant.DataExpiracao = DateTime.UtcNow.AddDays(35);
-        }
-
-        db.TransacoesPagamento.Add(new TransacaoPagamento
-        {
-            TenantId = tenantId,
-            FaturaId = fatura.Id,
-            AssinaturaId = fatura.AssinaturaId,
-            Gateway = "ConfirmacaoAutorizada",
-            GatewayTransacaoId = fatura.GatewayTransacaoId,
-            Evento = "fatura.paga",
-            Valor = fatura.Valor,
-            Status = "Paga",
-            MetodoPagamento = fatura.MetodoPagamento,
-            ConfirmadoEm = DateTime.UtcNow
-        });
-
-        await db.SaveChangesAsync();
-        return ToFaturaDto(fatura);
+        return faturas.Select(f => ToFaturaDto(f)).ToList();
     }
 
     public async Task<bool> ProcessarWebhookAsync(WebhookPagamentoPayload payload)
     {
-        if (string.IsNullOrWhiteSpace(payload.FaturaNumero) && string.IsNullOrWhiteSpace(payload.TransacaoId))
+        if (string.IsNullOrWhiteSpace(payload.EventId) || string.IsNullOrWhiteSpace(payload.TransacaoId) || paymentGateway == null)
             return false;
 
-        var fatura = await db.Faturas.IgnoreQueryFilters()
-            .FirstOrDefaultAsync(f => f.Numero == payload.FaturaNumero || (!string.IsNullOrEmpty(payload.TransacaoId) && f.GatewayTransacaoId == payload.TransacaoId));
-        if (fatura == null) return false;
+        using var systemScope = tenantContext?.SystemScope();
+        var verifiedPayment = await paymentGateway.GetPaymentAsync(payload.TransacaoId);
+        if (string.IsNullOrWhiteSpace(verifiedPayment.PaymentId)
+            || verifiedPayment.BillingType != "PIX"
+            || (payload.Valor > 0 && Math.Abs(payload.Valor - verifiedPayment.Value) > 0.01m)
+            || (!string.IsNullOrWhiteSpace(payload.ExternalReference)
+                && !string.Equals(payload.ExternalReference, verifiedPayment.ExternalReference, StringComparison.Ordinal)))
+            return false;
 
-        var agora = payload.Timestamp != default ? payload.Timestamp : DateTime.UtcNow;
+        await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted);
+        var existingEvent = await db.EventosPagamento.IgnoreQueryFilters()
+            .AnyAsync(x => x.Gateway == "Asaas" && x.GatewayEventId == payload.EventId);
+        if (existingEvent) return true;
 
-        if (payload.Evento.Equals("fatura.paga", StringComparison.OrdinalIgnoreCase))
+        var now = DateTime.UtcNow;
+        var faturaId = TryParseReference(verifiedPayment.ExternalReference, "fatura:");
+        var cadastroId = TryParseReference(verifiedPayment.ExternalReference, "cadastro:");
+        Fatura? fatura = null;
+        CadastroPendente? cadastro = null;
+        Tenant? tenant = null;
+        var newlyProvisioned = false;
+
+        if (faturaId.HasValue)
+            fatura = await db.Faturas.IgnoreQueryFilters().FirstOrDefaultAsync(f => f.Id == faturaId.Value);
+        if (fatura == null)
+            fatura = await db.Faturas.IgnoreQueryFilters().FirstOrDefaultAsync(f => f.GatewayPaymentId == verifiedPayment.PaymentId);
+        if (fatura != null)
         {
-            fatura.Status = "Paga";
-            fatura.DataPagamento = agora;
-
-            var assinatura = await db.Assinaturas.IgnoreQueryFilters().FirstOrDefaultAsync(a => a.Id == fatura.AssinaturaId);
-            if (assinatura != null)
+            if (fatura.GatewayPaymentId != verifiedPayment.PaymentId || fatura.TenantId == Guid.Empty
+                || Math.Abs(fatura.Valor - verifiedPayment.Value) > 0.01m)
+                return false;
+            tenant = await db.Tenants.IgnoreQueryFilters().FirstOrDefaultAsync(t => t.Id == fatura.TenantId);
+        }
+        else if (cadastroId.HasValue)
+        {
+            cadastro = await db.CadastrosPendentes.FirstOrDefaultAsync(x => x.Id == cadastroId.Value);
+            if (cadastro == null || cadastro.GatewayPaymentId != verifiedPayment.PaymentId)
+                return false;
+            if (cadastro.TenantProvisionadoId.HasValue)
             {
-                assinatura.Status = "Ativa";
-                var dias = assinatura.Ciclo == "Anual" ? 365 : 30;
-                assinatura.DataRenovacao = DateTime.UtcNow.AddDays(dias);
-            }
-
-            var tenant = await db.Tenants.IgnoreQueryFilters().FirstOrDefaultAsync(t => t.Id == fatura.TenantId);
-            if (tenant != null)
-            {
-                tenant.Status = "Ativo";
-                tenant.SituacaoFinanceira = "Regular";
-                tenant.ProximoVencimento = DateTime.UtcNow.AddDays(30);
+                fatura = await db.Faturas.IgnoreQueryFilters()
+                    .FirstOrDefaultAsync(x => x.GatewayPaymentId == verifiedPayment.PaymentId);
+                if (fatura == null) return false;
+                tenant = await db.Tenants.IgnoreQueryFilters().FirstOrDefaultAsync(t => t.Id == fatura.TenantId);
+                cadastro = null;
             }
         }
-        else if (payload.Evento.Equals("fatura.vencida", StringComparison.OrdinalIgnoreCase) || payload.Evento.Equals("fatura.falha", StringComparison.OrdinalIgnoreCase))
+        else
         {
-            fatura.Status = "Vencida";
+            return false;
+        }
 
-            var assinatura = await db.Assinaturas.IgnoreQueryFilters().FirstOrDefaultAsync(a => a.Id == fatura.AssinaturaId);
-            if (assinatura != null) assinatura.Status = "Inadimplente";
+        var paid = verifiedPayment.Status is "CONFIRMED" or "RECEIVED";
+        var expired = verifiedPayment.Status is "OVERDUE" or "EXPIRED";
+        var failed = verifiedPayment.Status is "REFUSED" or "CANCELED" or "CANCELLED" or "DELETED";
+        var refunded = verifiedPayment.Status == "REFUNDED";
+        var evento = new EventoPagamento
+        {
+            TenantId = tenant?.Id,
+            FaturaId = fatura?.Id,
+            Gateway = "Asaas",
+            GatewayEventId = payload.EventId,
+            TipoEvento = payload.Evento,
+            StatusProcessamento = "Recebido",
+            RecebidoEm = now,
+            PayloadJson = JsonSerializer.Serialize(payload)
+        };
+        db.EventosPagamento.Add(evento);
 
-            var tenant = await db.Tenants.IgnoreQueryFilters().FirstOrDefaultAsync(t => t.Id == fatura.TenantId);
-            if (tenant != null)
+        if (fatura != null)
+        {
+            var assinatura = fatura.AssinaturaId.HasValue
+                ? await db.Assinaturas.IgnoreQueryFilters().FirstOrDefaultAsync(a => a.Id == fatura.AssinaturaId.Value)
+                : null;
+            if (paid)
             {
-                tenant.SituacaoFinanceira = "Inadimplente";
-                // Suspensão controlada por inadimplência caso ultrapassada tolerância
-                if (DateTime.UtcNow > fatura.DataVencimento.AddDays(5))
+                fatura.Status = "Paga";
+                fatura.DataPagamento = now;
+                fatura.TaxaGateway = verifiedPayment.NetValue.HasValue ? Math.Max(0, fatura.Valor - verifiedPayment.NetValue.Value) : null;
+                fatura.ValorLiquido = verifiedPayment.NetValue;
+                if (assinatura != null)
                 {
-                    tenant.Status = "Suspenso";
+                    if (fatura.PlanoContratadoId.HasValue) assinatura.PlanoId = fatura.PlanoContratadoId.Value;
+                    assinatura.Status = "Ativa";
+                    var days = assinatura.Ciclo == "Anual" ? 365 : 30;
+                    assinatura.DataRenovacao = now.AddDays(days);
+                    assinatura.DataFim = now.AddDays(days);
+                }
+                if (tenant != null)
+                {
+                    tenant.PlanoId = fatura.PlanoContratadoId ?? tenant.PlanoId;
+                    tenant.Status = "Ativo";
+                    tenant.SituacaoFinanceira = "Regular";
+                    tenant.ProximoVencimento = now.AddDays(assinatura?.Ciclo == "Anual" ? 365 : 30);
+                    tenant.DataExpiracao = tenant.ProximoVencimento;
                 }
             }
-        }
-        else if (payload.Evento.Equals("assinatura.cancelada", StringComparison.OrdinalIgnoreCase))
-        {
-            var assinatura = await db.Assinaturas.IgnoreQueryFilters().FirstOrDefaultAsync(a => a.Id == fatura.AssinaturaId);
-            if (assinatura != null)
+            else if (expired || failed)
             {
-                assinatura.Status = "Cancelada";
-                assinatura.DataCancelamento = DateTime.UtcNow;
+                fatura.Status = expired ? "Expirada" : "Cancelada";
+                if (assinatura?.Status == "Pendente") assinatura.Status = "Inadimplente";
+                if (tenant != null && assinatura?.Status == "Inadimplente")
+                    tenant.SituacaoFinanceira = "Inadimplente";
+            }
+            else if (refunded)
+            {
+                fatura.Status = "Reembolsada";
+                fatura.ValorReembolso = verifiedPayment.Value;
+                fatura.DataReembolso = now;
+                if (assinatura != null) assinatura.Status = "Cancelada";
+                if (tenant != null) tenant.SituacaoFinanceira = "Reembolsada";
+            }
+            else
+            {
+                evento.StatusProcessamento = "Ignorado";
+            }
+
+            var transaction = new TransacaoPagamento
+            {
+                TenantId = fatura.TenantId,
+                FaturaId = fatura.Id,
+                AssinaturaId = fatura.AssinaturaId,
+                Gateway = "Asaas",
+                GatewayTransacaoId = verifiedPayment.PaymentId,
+                GatewayEventId = payload.EventId,
+                Evento = payload.Evento,
+                Valor = verifiedPayment.Value,
+                Status = fatura.Status,
+                MetodoPagamento = "Pix",
+                TaxaGateway = fatura.TaxaGateway,
+                ValorLiquido = verifiedPayment.NetValue,
+                ValorReembolso = refunded ? verifiedPayment.Value : null,
+                DataReembolso = refunded ? now : null,
+                PayloadJson = JsonSerializer.Serialize(new { payload.EventId, payload.Evento, verifiedPayment.Status }),
+                ConfirmadoEm = paid ? now : null
+            };
+            db.TransacoesPagamento.Add(transaction);
+            evento.TransacaoPagamento = transaction;
+        }
+
+        if (cadastro != null)
+        {
+            if (paid)
+            {
+                if (Math.Abs(cadastro.Valor - verifiedPayment.Value) > 0.01m || !CnpjValidator.IsValid(cadastro.Cnpj))
+                    return false;
+                newlyProvisioned = !cadastro.TenantProvisionadoId.HasValue;
+                tenant = await ProvisionTenantAsync(cadastro, now);
+                evento.TenantId = tenant.Id;
+                cadastro.Status = "Concluido";
+                cadastro.TenantProvisionadoId = tenant.Id;
+                fatura = await db.Faturas.IgnoreQueryFilters()
+                    .FirstAsync(x => x.TenantId == tenant.Id && x.Status == "Paga");
+                fatura.GatewayPaymentId = verifiedPayment.PaymentId;
+                fatura.GatewayTransacaoId = verifiedPayment.PaymentId;
+                fatura.TaxaGateway = verifiedPayment.NetValue.HasValue
+                    ? Math.Max(0, fatura.Valor - verifiedPayment.NetValue.Value)
+                    : null;
+                fatura.ValorLiquido = verifiedPayment.NetValue;
+                evento.FaturaId = fatura.Id;
+                var transaction = new TransacaoPagamento
+                {
+                    TenantId = tenant.Id,
+                    FaturaId = fatura.Id,
+                    AssinaturaId = fatura.AssinaturaId,
+                    Gateway = "Asaas",
+                    GatewayTransacaoId = verifiedPayment.PaymentId,
+                    GatewayEventId = payload.EventId,
+                    Evento = payload.Evento,
+                    Valor = verifiedPayment.Value,
+                    Status = "Paga",
+                    MetodoPagamento = "Pix",
+                    TaxaGateway = fatura.TaxaGateway,
+                    ValorLiquido = verifiedPayment.NetValue,
+                    PayloadJson = JsonSerializer.Serialize(new { payload.EventId, payload.Evento, verifiedPayment.Status }),
+                    ConfirmadoEm = now
+                };
+                db.TransacoesPagamento.Add(transaction);
+                evento.TransacaoPagamento = transaction;
+            }
+            else if (expired || failed || refunded)
+            {
+                cadastro.Status = expired ? "Expirado" : refunded ? "Reembolsado" : "Cancelado";
+            }
+            else
+            {
+                cadastro.Status = "AguardandoPagamento";
+                evento.StatusProcessamento = "Ignorado";
             }
         }
 
-        db.TransacoesPagamento.Add(new TransacaoPagamento
-        {
-            TenantId = fatura.TenantId,
-            FaturaId = fatura.Id,
-            AssinaturaId = fatura.AssinaturaId,
-            Gateway = "WebhookExterno",
-            GatewayTransacaoId = payload.TransacaoId ?? fatura.GatewayTransacaoId,
-            Evento = payload.Evento,
-            Valor = payload.Valor > 0 ? payload.Valor : fatura.Valor,
-            Status = fatura.Status,
-            MetodoPagamento = fatura.MetodoPagamento,
-            PayloadJson = JsonSerializer.Serialize(payload),
-            ConfirmadoEm = fatura.Status == "Paga" ? agora : null
-        });
+        evento.ProcessadoEm = now;
+        if (evento.StatusProcessamento == "Recebido")
+            evento.StatusProcessamento = "Processado";
 
-        await db.SaveChangesAsync();
+        try
+        {
+            await db.SaveChangesAsync();
+            await tx.CommitAsync();
+        }
+        catch (DbUpdateException ex) when (ex.GetBaseException() is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        {
+            await tx.RollbackAsync();
+            db.ChangeTracker.Clear();
+            if (await db.EventosPagamento.IgnoreQueryFilters()
+                    .AnyAsync(x => x.Gateway == "Asaas" && x.GatewayEventId == payload.EventId))
+                return true;
+            throw;
+        }
+
+        if (cadastro != null && tenant != null && paid && newlyProvisioned && emailService != null)
+        {
+            var values = new Dictionary<string, string> { ["nome"] = cadastro.AdminNome };
+            await emailService.SendTemplateAsync(cadastro.AdminEmail, EmailTemplate.ConfirmacaoPagamento, values);
+            await emailService.SendTemplateAsync(cadastro.AdminEmail, EmailTemplate.BoasVindas, values);
+            await emailService.SendTemplateAsync(cadastro.Email, EmailTemplate.AssinaturaAtivada, values);
+        }
+        else if (fatura != null && paid && tenant != null && emailService != null)
+        {
+            await emailService.SendTemplateAsync(tenant.Email, EmailTemplate.ConfirmacaoPagamento,
+                new Dictionary<string, string> { ["nome"] = tenant.NomeFantasia });
+        }
         return true;
     }
 
-    public async Task<(bool Permitido, string Mensagem)> ValidarLimiteAsync(Guid tenantId, string tipoRecurso)
+    private async Task<Tenant> ProvisionTenantAsync(CadastroPendente cadastro, DateTime now)
     {
+        if (cadastro.TenantProvisionadoId.HasValue)
+            return await db.Tenants.IgnoreQueryFilters().FirstAsync(t => t.Id == cadastro.TenantProvisionadoId.Value);
+
+        var plan = await db.Planos.FirstOrDefaultAsync(p => p.Id == cadastro.PlanoId)
+            ?? throw new InvalidOperationException("Plano do cadastro não existe.");
+        var slug = cadastro.Slug;
+        if (string.IsNullOrWhiteSpace(slug))
+            slug = $"{SlugHelper.NormalizeSlug(cadastro.NomeFantasia)}-{cadastro.Cnpj[^4..]}";
+        var baseSlug = slug;
+        var suffix = 2;
+        while (await db.Tenants.IgnoreQueryFilters().AnyAsync(t => t.Slug == slug))
+            slug = $"{baseSlug}-{suffix++}";
+
+        var tenant = new Tenant
+        {
+            Slug = slug,
+            RazaoSocial = cadastro.RazaoSocial,
+            NomeFantasia = cadastro.NomeFantasia,
+            Cnpj = cadastro.Cnpj,
+            Email = cadastro.Email,
+            Telefone = cadastro.Telefone,
+            Status = "Ativo",
+            PlanoId = plan.Id,
+            DataExpiracao = now.AddDays(30),
+            DataInicioCobranca = now,
+            ProximoVencimento = now.AddDays(30),
+            SituacaoFinanceira = "Regular"
+        };
+        var user = new Usuario
+        {
+            TenantId = tenant.Id,
+            Nome = cadastro.AdminNome,
+            Email = cadastro.AdminEmail,
+            SenhaHash = cadastro.AdminSenhaHash,
+            Perfil = "TenantAdmin",
+            Ativo = true
+        };
+        var assinatura = new Assinatura
+        {
+            TenantId = tenant.Id,
+            PlanoId = plan.Id,
+            Status = "Ativa",
+            Ciclo = "Mensal",
+            DataInicio = now,
+            DataRenovacao = now.AddDays(30),
+            DataFim = now.AddDays(30),
+            Valor = cadastro.Valor,
+            FormaPagamento = "Pix",
+            Gateway = "Asaas"
+        };
+        db.Tenants.Add(tenant);
+        db.Usuarios.Add(user);
+        db.ConfiguracoesTenant.Add(new ConfiguracaoTenant { TenantId = tenant.Id, Uf = cadastro.Uf });
+        db.Assinaturas.Add(assinatura);
+        var invoice = new Fatura
+        {
+            TenantId = tenant.Id,
+            AssinaturaId = assinatura.Id,
+            PlanoContratadoId = plan.Id,
+            Numero = $"FAT-{now:yyyyMMdd}-{Guid.NewGuid():N}"[..21],
+            Descricao = "Primeira cobrança de assinatura",
+            Valor = cadastro.Valor,
+            Status = "Paga",
+            DataEmissao = now,
+            DataVencimento = now.AddDays(30),
+            DataPagamento = now,
+            MetodoPagamento = "Pix",
+        };
+        db.Faturas.Add(invoice);
+        return tenant;
+    }
+
+    private static Guid? TryParseReference(string? reference, string prefix) =>
+        reference != null && reference.StartsWith(prefix, StringComparison.Ordinal)
+            && Guid.TryParse(reference[prefix.Length..], out var id) ? id : null;
+
+    public async Task<(bool Permitido, string Mensagem)> ValidarLimiteAsync(Guid tenantId, string tipoRecurso, int quantidadeSolicitada = 1)
+    {
+        if (quantidadeSolicitada < 1) return (false, "A quantidade solicitada deve ser positiva.");
         var tenant = await db.Tenants.Include(t => t.Plano).FirstOrDefaultAsync(t => t.Id == tenantId);
         if (tenant == null) return (false, "Empresa não encontrada.");
 
@@ -396,21 +610,32 @@ public class AssinaturaService(NexoDbContext db, IPrecificacaoService precificac
         if (tipoRecurso.Equals("Usuario", StringComparison.OrdinalIgnoreCase))
         {
             var total = await db.Usuarios.CountAsync(u => u.TenantId == tenantId && u.Ativo);
-            if (total >= maxUsuarios)
+            if (total + quantidadeSolicitada > maxUsuarios)
                 return (false, $"Limite de usuários contratado atingido ({total}/{maxUsuarios}). Solicite ampliação ao Administrador Geral.");
         }
         else if (tipoRecurso.Equals("Filial", StringComparison.OrdinalIgnoreCase))
         {
             var total = await db.Filiais.CountAsync(f => f.TenantId == tenantId && f.Ativa);
-            if (total >= maxFiliais)
+            if (total + quantidadeSolicitada > maxFiliais)
                 return (false, $"Limite de filiais contratado atingido ({total}/{maxFiliais}). Solicite ampliação ao Administrador Geral.");
         }
         else if (tipoRecurso.Equals("Cotacao", StringComparison.OrdinalIgnoreCase))
         {
             var inicioMes = new DateTime(DateTime.UtcNow.Year, DateTime.UtcNow.Month, 1, 0, 0, 0, DateTimeKind.Utc);
             var total = await db.Cotacoes.CountAsync(c => c.TenantId == tenantId && c.DataCriacao >= inicioMes);
-            if (total >= plano.MaxCotacoesMes)
+            if (total + quantidadeSolicitada > plano.MaxCotacoesMes)
                 return (false, $"Limite mensal de cotações atingido ({total}/{plano.MaxCotacoesMes}).");
+        }
+        else if (tipoRecurso.Equals("Produto", StringComparison.OrdinalIgnoreCase))
+        {
+            var maxProdutos = tenant.MaxProdutosContratado > 0 ? tenant.MaxProdutosContratado : plano.MaxProdutos;
+            var total = await db.Produtos.CountAsync(p => p.TenantId == tenantId && p.Ativo);
+            if (total + quantidadeSolicitada > maxProdutos)
+                return (false, $"Limite de produtos contratado atingido ({total}/{maxProdutos}).");
+        }
+        else if (tipoRecurso.Equals("OrdemServico", StringComparison.OrdinalIgnoreCase) && !plano.PermiteOrdensServico)
+        {
+            return (false, $"O plano '{plano.Nome}' não inclui ordens de serviço.");
         }
 
         return (true, string.Empty);
@@ -466,7 +691,7 @@ public class AssinaturaService(NexoDbContext db, IPrecificacaoService precificac
         return await precificacaoService.ListarHistoricoComercialAsync(tenantId);
     }
 
-    private static FaturaDto ToFaturaDto(Fatura f) => new(
+    private static FaturaDto ToFaturaDto(Fatura f, string? aviso = null) => new(
         f.Id,
         f.Numero,
         f.Descricao,
@@ -479,6 +704,7 @@ public class AssinaturaService(NexoDbContext db, IPrecificacaoService precificac
         f.PixQrCode,
         f.PixCopiaECola,
         f.UrlBoleto,
-        f.ComprovanteUrl
+        f.ComprovanteUrl,
+        aviso
     );
 }

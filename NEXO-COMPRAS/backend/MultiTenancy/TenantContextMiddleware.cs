@@ -19,9 +19,7 @@ public class TenantContextMiddleware(RequestDelegate next)
     public async Task InvokeAsync(HttpContext context, ITenantContext tenant)
     {
         var path = context.Request.Path;
-        string scheme = path.StartsWithSegments("/api/agent") ? "Agent"
-                      : path.StartsWithSegments("/api/portal") ? "Portal"
-                      : "Bearer";
+        string scheme = path.StartsWithSegments("/api/portal") ? "Portal" : "Bearer";
 
         var result = await context.AuthenticateAsync(scheme);
         if (result.Succeeded && result.Principal != null)
