@@ -2,6 +2,7 @@ import React from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useParams } from 'react-router-dom';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { AppLayout } from './layouts/AppLayout';
+import { api } from './services/api';
 import { Login } from './pages/Auth/Login';
 import { RegisterTenant } from './pages/Auth/RegisterTenant';
 import { AdminDashboard } from './pages/Admin/AdminDashboard';
@@ -35,6 +36,8 @@ import { Configuracoes } from './pages/Tenant/Configuracoes';
 import { AjudaSuporte } from './pages/Tenant/AjudaSuporte';
 import { ImportacaoProdutos } from './pages/Tenant/ImportacaoProdutos';
 import { AdminSuporte } from './pages/Admin/AdminSuporte';
+import { LandingPage } from './pages/Public/LandingPage';
+import { RenovarAssinatura } from './pages/Tenant/RenovarAssinatura';
 
 const ProtectedRoute: React.FC<{ children: React.ReactNode; adminOnly?: boolean }> = ({
   children,
@@ -85,13 +88,39 @@ const ProtectedRoute: React.FC<{ children: React.ReactNode; adminOnly?: boolean 
 
 const RootRedirect: React.FC = () => {
   const { user, tenant } = useAuth();
-  if (user?.perfil === 'PlatformAdmin' || user?.perfil === 'AdministradorGeral') {
-    return <Navigate to="/admin" replace />;
-  }
-  if (tenant?.slug) {
-    return <Navigate to={`/${tenant.slug}/dashboard`} replace />;
-  }
-  return <Navigate to="/dashboard" replace />;
+  const [dest, setDest] = React.useState<string | null>(null);
+
+  React.useEffect(() => {
+    if (!user) return;
+    const isAdmin = user.perfil === 'PlatformAdmin' || user.perfil === 'AdministradorGeral';
+    if (isAdmin) { setDest('/admin'); return; }
+
+    const fallback = tenant?.slug ? `/${tenant.slug}/dashboard` : '/dashboard';
+    const renovar = tenant?.slug ? `/${tenant.slug}/renovar` : '/app/renovar';
+
+    // Verifica status real da assinatura (fonte de verdade) para tratar trial expirado/suspenso/cancelado.
+    api.get<any>('/assinaturas/minha').then((a) => {
+      const raw = String(a?.status || a?.statusNormalizado || '').toLowerCase();
+      const blocked = ['trial_expired', 'expired', 'suspended', 'canceled', 'cancelled', 'past_due', 'inadimplente', 'suspensa', 'cancelada'].some(s => raw.includes(s)) || a?.bloqueado === true;
+      setDest(blocked ? renovar : fallback);
+    }).catch(() => {
+      // Fallback: usa status do tenant se a API falhar
+      const s = (tenant?.situacaoFinanceira || '').toLowerCase();
+      const blocked = ['trial_expir', 'suspens', 'inadimpl', 'cancel'].some(x => s.includes(x));
+      setDest(blocked ? renovar : fallback);
+    });
+  }, [user, tenant]);
+
+  if (!user) return <Navigate to="/login" replace />;
+  if (!dest) return <div style={{ padding: 40, textAlign: 'center' }}>Carregando...</div>;
+  return <Navigate to={dest} replace />;
+};
+
+const HomeRoute: React.FC = () => {
+  const { user, loading } = useAuth();
+  if (loading) return <div style={{ padding: 40, textAlign: 'center' }}>Carregando...</div>;
+  if (!user) return <LandingPage />;
+  return <RootRedirect />;
 };
 
 const SlugRootRedirect: React.FC = () => {
@@ -102,30 +131,41 @@ const SlugRootRedirect: React.FC = () => {
 export const AppRoutes: React.FC = () => {
   return (
     <Routes>
-      {/* Rotas Públicas Reservadas */}
+      {/* Públicas */}
       <Route path="/login" element={<Login />} />
       <Route path="/recuperar-senha" element={<Login />} />
       <Route path="/cadastro" element={<RegisterTenant />} />
-      <Route path="/planos" element={<RegisterTenant />} />
+      <Route path="/comece-agora" element={<RegisterTenant />} />
+      <Route path="/planos" element={<LandingPage />} />
+      <Route path="/checkout" element={<Navigate to="/app/renovar" replace />} />
+      <Route path="/checkout/retorno" element={<Navigate to="/app/renovar" replace />} />
       <Route path="/:slug/login" element={<Login />} />
 
-      {/* Rota Pública do Portal do Fornecedor (Fase 4 - Acesso com Token + Código) */}
+      {/* Portal do fornecedor */}
       <Route path="/cotacao/:token" element={<PortalCotacaoPage />} />
       <Route path="/portal-servico/:token" element={<PortalServicoCotacaoPage />} />
 
-      {/* Rotas Autenticadas Globais e Super Admin */}
+      {/* Home: landing pública ou redirecionamento autenticado */}
+      <Route path="/" element={<HomeRoute />} />
+
+      {/* Rotas autenticadas (legado + /app) */}
       <Route
-        path="/"
         element={
           <ProtectedRoute>
             <AppLayout />
           </ProtectedRoute>
         }
       >
-        <Route index element={<RootRedirect />} />
+        <Route path="/app" element={<RootRedirect />} />
+        <Route path="/app/assinatura" element={<Assinatura />} />
+        <Route path="/app/renovar" element={<RenovarAssinatura />} />
+        <Route path="/app/pagamentos" element={<Assinatura />} />
+        <Route path="/renovar" element={<RenovarAssinatura />} />
 
         {/* Módulo Tenant (Rotas Diretas) */}
         <Route path="dashboard" element={<TenantDashboard />} />
+        <Route path="renovar" element={<RenovarAssinatura />} />
+        <Route path="pagamentos" element={<Assinatura />} />
         <Route path="produtos" element={<Produtos />} />
         <Route path="produtos/importar" element={<ImportacaoProdutos />} />
         <Route path="fornecedores" element={<Fornecedores />} />

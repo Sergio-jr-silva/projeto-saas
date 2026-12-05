@@ -55,10 +55,50 @@ public class AdminController(
         var totalPedidos = await db.PedidosCompra.CountAsync();
         var totalOrdensServico = await db.OrdensServico.CountAsync();
 
-        var assinaturasAtivas = await db.Assinaturas.CountAsync(a => a.Status == "Ativa");
-        var assinaturasCanceladas = await db.Assinaturas.CountAsync(a => a.Status == "Cancelada");
-        var assinaturasInadimplentes = await db.Assinaturas.CountAsync(a => a.Status == "Inadimplente");
-        var mrr = await db.Assinaturas.Where(a => a.Status == "Ativa").SumAsync(a => (decimal?)a.Valor) ?? 0m;
+        var assinaturasAtivas = await db.Assinaturas.CountAsync(a => a.Status == "active" || a.Status == "Ativa");
+        var assinaturasCanceladas = await db.Assinaturas.CountAsync(a => a.Status == "canceled" || a.Status == "Cancelada");
+        var assinaturasInadimplentes = await db.Assinaturas.CountAsync(a => a.Status == "past_due" || a.Status == "Inadimplente");
+        var mrr = await db.Assinaturas.Where(a => a.Status == "active" || a.Status == "Ativa").SumAsync(a => (decimal?)a.Valor) ?? 0m;
+        var empresasEmTeste = await db.Assinaturas.IgnoreQueryFilters()
+            .CountAsync(a => a.Status == "trialing");
+        var testesExpirados = await db.Assinaturas.IgnoreQueryFilters()
+            .CountAsync(a => a.Status == "trial_expired");
+        var totalTestesCriados = await db.Assinaturas.IgnoreQueryFilters()
+            .CountAsync(a => a.TrialStartedAt.HasValue);
+        var conversoesTeste = await db.Assinaturas.IgnoreQueryFilters()
+            .CountAsync(a => a.TrialStartedAt.HasValue
+                && (a.Status == "active" || a.Status == "Ativa"));
+        var taxaConversao = totalTestesCriados > 0
+            ? Math.Round((decimal)conversoesTeste / totalTestesCriados * 100m, 2)
+            : 0m;
+
+        var receitaPorPlano = await db.Faturas.IgnoreQueryFilters()
+            .Where(f => f.Status == "Paga")
+            .GroupBy(f => f.PlanoContratadoId)
+            .Select(g => new
+            {
+                PlanoId = g.Key,
+                ValorBruto = g.Sum(f => f.Valor),
+                Taxas = g.Sum(f => f.TaxaGateway ?? 0m),
+                ValorLiquido = g.Sum(f => f.ValorLiquido ?? (f.Valor - (f.TaxaGateway ?? 0m))),
+                QuantidadePagamentos = g.Count()
+            })
+            .ToListAsync();
+        var planoIds = receitaPorPlano.Where(r => r.PlanoId.HasValue).Select(r => r.PlanoId!.Value).Distinct().ToList();
+        var planosReceita = await db.Planos.IgnoreQueryFilters()
+            .Where(p => planoIds.Contains(p.Id))
+            .ToDictionaryAsync(p => p.Id, p => p.Nome);
+        var receitaPorPlanoResposta = receitaPorPlano.Select(r => new
+        {
+            planoId = r.PlanoId,
+            plano = r.PlanoId.HasValue && planosReceita.TryGetValue(r.PlanoId.Value, out var nome)
+                ? nome
+                : "Plano não identificado",
+            valorBruto = r.ValorBruto,
+            taxas = r.Taxas,
+            valorLiquido = r.ValorLiquido,
+            quantidadePagamentos = r.QuantidadePagamentos
+        }).ToList();
         var faturasPagas = db.Faturas.Where(f => f.Status == "Paga");
         var faturasPendentes = db.Faturas.Where(f => f.Status == "Pendente");
         var pagamentosConfirmados = await faturasPagas.CountAsync();
@@ -78,6 +118,10 @@ public class AdminController(
             tenantsAtivos = empresasAtivas,
             empresasBloqueadas,
             tenantsBloqueados = empresasBloqueadas,
+            empresasEmTeste,
+            testesExpirados,
+            taxaConversaoTestePercentual = taxaConversao,
+            receitaPorPlano = receitaPorPlanoResposta,
             totalFiliais,
             totalUsuarios,
             totalProdutos,

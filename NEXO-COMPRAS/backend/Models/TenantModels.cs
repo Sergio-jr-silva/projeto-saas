@@ -41,7 +41,7 @@ public class Tenant : BaseEntity
     public string SituacaoFinanceira { get; set; } = "Regular"; // Regular, Pendente, Inadimplente, Suspenso, Isento, Trial
     public int MaxUsuariosContratado { get; set; } = 0; // 0 = utiliza limite do Plano atual; > 0 = limite customizado pelo Admin Geral
     public int MaxFiliaisContratado { get; set; } = 0;  // 0 = utiliza limite do Plano atual; > 0 = limite customizado pelo Admin Geral
-    public int MaxProdutosContratado { get; set; } = 10000;
+    public int MaxProdutosContratado { get; set; } = 0;
     public int MaxSincronizadoresContratado { get; set; } = 3;
 
     // Dados Cadastrais e Fiscais da Empresa
@@ -69,10 +69,13 @@ public class Tenant : BaseEntity
 
 public class Plano : BaseEntity
 {
+    public string Slug { get; set; } = string.Empty;
     public string Nome { get; set; } = string.Empty;
+    public string Descricao { get; set; } = string.Empty;
     public decimal Mensalidade { get; set; }
     public decimal PrecoAnual { get; set; } // Valor anual com desconto (ex: 10x mensalidade)
     public int DiasTeste { get; set; } = 14;  // Per?odo de teste gratuito
+    public bool Destaque { get; set; } = false;
     public int MaxUsuarios { get; set; }
     public int MaxFiliais { get; set; }
     public int MaxProdutos { get; set; } = 1000;
@@ -99,6 +102,10 @@ public class Assinatura : BaseEntity, ITenantEntity
     public DateTime? DataFim { get; set; }
     public DateTime? DataRenovacao { get; set; }
     public DateTime? DataCancelamento { get; set; }
+    public DateTime? TrialStartedAt { get; set; }
+    public DateTime? TrialEndsAt { get; set; }
+    public DateTime? CurrentPeriodStart { get; set; }
+    public DateTime? CurrentPeriodEnd { get; set; }
     public string MotivoCancelamento { get; set; } = string.Empty;
     public decimal Valor { get; set; }
     public string FormaPagamento { get; set; } = "Cartao"; // Cartao, Pix, Boleto

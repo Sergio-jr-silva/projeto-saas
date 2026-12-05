@@ -38,7 +38,13 @@ public record AssinaturaDetalheDto(
     decimal MensalidadeFinal = 50.00m,
     string? SituacaoFinanceira = "Regular",
     DateTime? ProximoVencimento = null,
-    SimulacaoPrecificacaoResponse? DetalhePrecificacao = null
+    SimulacaoPrecificacaoResponse? DetalhePrecificacao = null,
+    DateTime? TrialStartedAt = null,
+    DateTime? TrialEndsAt = null,
+    DateTime? CurrentPeriodStart = null,
+    DateTime? CurrentPeriodEnd = null,
+    int DiasRestantes = 0,
+    bool AvisoFimTeste = false
 );
 
 public record LimitesUsoDto(
@@ -49,7 +55,7 @@ public record LimitesUsoDto(
     int CotacoesMesUsadas,
     int MaxCotacoesMes,
     int ProdutosUsados = 0,
-    int MaxProdutos = 10000,
+    int MaxProdutos = 0,
     int SincronizadoresUsados = 1,
     int MaxSincronizadores = 3
 );

@@ -136,7 +136,8 @@ public static class DbInitializer
             @"ALTER TABLE IF EXISTS ""Tenants"" ADD COLUMN IF NOT EXISTS ""SituacaoFinanceira"" character varying(30) NOT NULL DEFAULT 'Regular';",
             @"ALTER TABLE IF EXISTS ""Tenants"" ADD COLUMN IF NOT EXISTS ""MaxUsuariosContratado"" integer NOT NULL DEFAULT 10;",
             @"ALTER TABLE IF EXISTS ""Tenants"" ADD COLUMN IF NOT EXISTS ""MaxFiliaisContratado"" integer NOT NULL DEFAULT 5;",
-            @"ALTER TABLE IF EXISTS ""Tenants"" ADD COLUMN IF NOT EXISTS ""MaxProdutosContratado"" integer NOT NULL DEFAULT 10000;",
+            @"ALTER TABLE IF EXISTS ""Tenants"" ADD COLUMN IF NOT EXISTS ""MaxProdutosContratado"" integer NOT NULL DEFAULT 0;",
+            @"ALTER TABLE IF EXISTS ""Tenants"" ALTER COLUMN ""MaxProdutosContratado"" SET DEFAULT 0;",
             @"ALTER TABLE IF EXISTS ""Tenants"" ADD COLUMN IF NOT EXISTS ""MaxSincronizadoresContratado"" integer NOT NULL DEFAULT 3;",
             @"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_Tenants_Slug"" ON ""Tenants"" (""Slug"") WHERE ""Slug"" IS NOT NULL AND ""Slug"" <> '';",
 
@@ -153,6 +154,13 @@ public static class DbInitializer
         // SaaS Aut?nomo (idempotente, sem destrui??o)
         var patchesSaas = new[]
         {
+            @"ALTER TABLE IF EXISTS ""Planos"" ADD COLUMN IF NOT EXISTS ""Slug"" character varying(30) NOT NULL DEFAULT '';",
+            @"ALTER TABLE IF EXISTS ""Planos"" ADD COLUMN IF NOT EXISTS ""Descricao"" text NOT NULL DEFAULT '';",
+            @"ALTER TABLE IF EXISTS ""Planos"" ADD COLUMN IF NOT EXISTS ""Destaque"" boolean NOT NULL DEFAULT FALSE;",
+            @"ALTER TABLE IF EXISTS ""Assinaturas"" ADD COLUMN IF NOT EXISTS ""TrialStartedAt"" timestamp with time zone;",
+            @"ALTER TABLE IF EXISTS ""Assinaturas"" ADD COLUMN IF NOT EXISTS ""TrialEndsAt"" timestamp with time zone;",
+            @"ALTER TABLE IF EXISTS ""Assinaturas"" ADD COLUMN IF NOT EXISTS ""CurrentPeriodStart"" timestamp with time zone;",
+            @"ALTER TABLE IF EXISTS ""Assinaturas"" ADD COLUMN IF NOT EXISTS ""CurrentPeriodEnd"" timestamp with time zone;",
             @"ALTER TABLE IF EXISTS ""Planos"" ADD COLUMN IF NOT EXISTS ""MaxProdutos"" integer NOT NULL DEFAULT 1000;",
             @"ALTER TABLE IF EXISTS ""Planos"" ADD COLUMN IF NOT EXISTS ""PermiteOrdensServico"" boolean NOT NULL DEFAULT TRUE;",
             @"ALTER TABLE IF EXISTS ""Planos"" ADD COLUMN IF NOT EXISTS ""PermiteRelatoriosAvancados"" boolean NOT NULL DEFAULT FALSE;",
@@ -692,70 +700,83 @@ public static class DbInitializer
         // RLS ? aplicado por migration/script versionado (database/scripts/003_rls_policies.sql).
         // N?o desabilitar RLS aqui: o isolamento depende de policies + app.tenant_id/app.bypass_rls.
 
-        // 1. Seed Planos
-        if (!await context.Planos.IgnoreQueryFilters().AnyAsync())
+        // 1. Seed idempotente dos planos comerciais oficiais
+        var oficiais = new[]
         {
-            var planos = new List<Plano>
+            new
             {
-                new()
-                {
-                    Nome = "Inicial",
-                    Mensalidade = 99m,
-                    PrecoAnual = 990m,
-                    DiasTeste = 14,
-                    MaxUsuarios = 2,
-                    MaxFiliais = 1,
-                    MaxFornecedores = 50,
-                    MaxCotacoesMes = 100,
-                    RecursosJson = "{\"relatorios\": true, \"api_erp\": true, \"portal_fornecedor\": true}",
-                    Ativo = true
-                },
-                new()
-                {
-                    Nome = "Profissional",
-                    Mensalidade = 199m,
-                    PrecoAnual = 1990m,
-                    DiasTeste = 14,
-                    MaxUsuarios = 5,
-                    MaxFiliais = 3,
-                    MaxFornecedores = 200,
-                    MaxCotacoesMes = 500,
-                    RecursosJson = "{\"relatorios\": true, \"api_erp\": true, \"portal_fornecedor\": true, \"ia_precos\": true}",
-                    Ativo = true
-                },
-                new()
-                {
-                    Nome = "Empresarial",
-                    Mensalidade = 399m,
-                    PrecoAnual = 3990m,
-                    DiasTeste = 14,
-                    MaxUsuarios = 15,
-                    MaxFiliais = 10,
-                    MaxFornecedores = 9999,
-                    MaxCotacoesMes = 9999,
-                    RecursosJson = "{\"relatorios\": true, \"api_erp\": true, \"portal_fornecedor\": true, \"ia_precos\": true, \"suporte_dedicado\": true}",
-                    Ativo = true
-                }
-            };
-
-            await context.Planos.AddRangeAsync(planos);
-            try { await context.SaveChangesAsync(); } catch { /* Concorrência em testes */ }
-        }
-        else
-        {
-            var planList = await context.Planos.IgnoreQueryFilters().ToListAsync();
-            bool modified = false;
-            foreach (var p in planList)
+                Slug = "basico",
+                Nome = "Básico",
+                Mensalidade = 35m,
+                MaxProdutos = 100,
+                MaxFornecedores = 100,
+                Destaque = false,
+                Descricao = "Ideal para pequenas empresas que estão começando a organizar suas compras."
+            },
+            new
             {
-                if (p.PrecoAnual == 0)
-                {
-                    p.PrecoAnual = p.Mensalidade * 10m;
-                    p.DiasTeste = 14;
-                    modified = true;
-                }
+                Slug = "intermediario",
+                Nome = "Intermediário",
+                Mensalidade = 45m,
+                MaxProdutos = 1000,
+                MaxFornecedores = 1000,
+                Destaque = false,
+                Descricao = "Ideal para empresas que precisam de maior capacidade de organização."
+            },
+            new
+            {
+                Slug = "plus",
+                Nome = "Plus",
+                Mensalidade = 50m,
+                MaxProdutos = 0,
+                MaxFornecedores = 0,
+                Destaque = true,
+                Descricao = "Ideal para empresas que precisam de liberdade para expandir suas operações."
             }
-            if (modified) try { await context.SaveChangesAsync(); } catch { }
+        };
+
+        foreach (var oficial in oficiais)
+        {
+            var plano = await context.Planos.IgnoreQueryFilters()
+                .FirstOrDefaultAsync(p => p.Slug.ToLower() == oficial.Slug);
+            if (plano == null)
+            {
+                plano = await context.Planos.IgnoreQueryFilters()
+                    .FirstOrDefaultAsync(p => p.Nome.ToLower() == oficial.Nome.ToLower());
+            }
+            if (plano == null)
+            {
+                plano = new Plano();
+                context.Planos.Add(plano);
+            }
+
+            plano.Slug = oficial.Slug;
+            plano.Nome = oficial.Nome;
+            plano.Descricao = oficial.Descricao;
+            plano.Mensalidade = oficial.Mensalidade;
+            plano.PrecoAnual = Math.Round(oficial.Mensalidade * 12m, 2);
+            plano.DiasTeste = 7;
+            plano.MaxProdutos = oficial.MaxProdutos;
+            plano.MaxFornecedores = oficial.MaxFornecedores;
+            plano.MaxUsuarios = 9999;
+            plano.MaxFiliais = 9999;
+            plano.MaxCotacoesMes = 9999;
+            plano.Destaque = oficial.Destaque;
+            plano.VisivelLandingPage = true;
+            plano.Ativo = true;
+            plano.PermiteOrdensServico = true;
+            plano.PermiteRelatoriosAvancados = true;
+            plano.PermiteAssistenteVirtual = true;
+            plano.RecursosJson = System.Text.Json.JsonSerializer.Serialize(new
+            {
+                cotacoes = true,
+                produtos = true,
+                fornecedores = true,
+                produtosIlimitados = oficial.MaxProdutos == 0,
+                fornecedoresIlimitados = oficial.MaxFornecedores == 0
+            });
         }
+        try { await context.SaveChangesAsync(); } catch { /* Concorrência em testes */ }
 
         // 2. Seed Administrador Geral da Plataforma (Conta Principal Exclusiva)
         var masterEmail = "juniosergio034@gmail.com";

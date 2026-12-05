@@ -120,6 +120,14 @@ export const AdminDashboard: React.FC = () => {
 
       <div className="grid-cols-4" style={{ marginBottom: '16px', gap: '16px' }}>
         <div className="card" style={{ padding: '14px 18px' }}>
+          <div style={{ fontSize: '11.5px', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Teste grátis / Conversão</div>
+          <div style={{ fontSize: '14px', marginTop: 8, lineHeight: 1.8 }}>
+            <div>Empresas em teste: <strong style={{ color: '#2563eb' }}>{data?.empresasEmTeste ?? 0}</strong></div>
+            <div>Testes expirados: <strong style={{ color: '#DC2626' }}>{data?.testesExpirados ?? 0}</strong></div>
+            <div>Taxa de conversão: <strong>{Number(data?.taxaConversao ?? 0).toFixed(2).replace('.', ',')}%</strong></div>
+          </div>
+        </div>
+        <div className="card" style={{ padding: '14px 18px' }}>
           <div style={{ fontSize: '11.5px', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', display: 'flex', gap: 6, alignItems: 'center' }}><CheckCircle size={14} color="#059669" />Assinaturas</div>
           <div style={{ fontSize: '14px', marginTop: 8, lineHeight: 1.8 }}>
             <div>Ativas: <strong style={{ color: '#059669' }}>{fin?.assinaturasAtivas ?? empresasAtivas}</strong></div>
@@ -199,6 +207,28 @@ export const AdminDashboard: React.FC = () => {
           </table>
         </div>
       </div>
+
+      {(data?.receitaPorPlano?.length ?? 0) > 0 && (
+        <div className="card" style={{ marginBottom: 24 }}>
+          <h2 style={{ fontSize: '17px', fontWeight: 700, marginBottom: 10 }}>Receita por plano (pagamentos confirmados)</h2>
+          <div style={{ overflowX: 'auto' }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+              <thead><tr style={{ textAlign: 'left', borderBottom: '1px solid var(--border)' }}><th style={{ padding: 8 }}>Plano</th><th style={{ padding: 8 }}>Pagamentos</th><th style={{ padding: 8 }}>Bruto</th><th style={{ padding: 8 }}>Taxas</th><th style={{ padding: 8 }}>Líquido</th></tr></thead>
+              <tbody>
+                {data!.receitaPorPlano!.map((r, i) => (
+                  <tr key={i} style={{ borderBottom: '1px solid var(--border-light)' }}>
+                    <td style={{ padding: 8, fontWeight: 600 }}>{r.plano}</td>
+                    <td style={{ padding: 8 }}>{r.quantidadePagamentos}</td>
+                    <td style={{ padding: 8 }}>{fmt(r.valorBruto)}</td>
+                    <td style={{ padding: 8 }}>{fmt(r.taxas)}</td>
+                    <td style={{ padding: 8, fontWeight: 700 }}>{fmt(r.valorLiquido)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
 
       <div className="card">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginBottom: 10 }}>

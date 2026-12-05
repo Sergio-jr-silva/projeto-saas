@@ -146,7 +146,22 @@ public class ProdutosController(
     {
         if (tenant.CurrentTenantId is not Guid tenantId) return Forbid();
         var (allowed, limitMessage) = await assinaturaService.ValidarLimiteAsync(tenantId, "Produto");
-        if (!allowed) return BadRequest(new { erro = limitMessage });
+        if (!allowed)
+        {
+            var plano = await db.Tenants.Include(t => t.Plano).Where(t => t.Id == tenantId)
+                .Select(t => t.Plano).FirstOrDefaultAsync();
+            var atual = await db.Produtos.CountAsync(p => p.TenantId == tenantId && p.Ativo);
+            var limite = plano?.MaxProdutos ?? 0;
+            return StatusCode(StatusCodes.Status403Forbidden, new
+            {
+                codigo = "PLAN_LIMIT_REACHED",
+                recurso = "produtos",
+                limite,
+                atual,
+                mensagem = limitMessage,
+                upgradeDisponivel = true
+            });
+        }
         if (string.IsNullOrWhiteSpace(r.Descricao)) return BadRequest(new { erro = "Descrição do produto é obrigatória." });
         if (r.PrecoVenda < 0 || r.PrecoAnterior < 0 || r.CustoAtual < 0 || r.EstoqueMinimo < 0 || r.EstoqueCritico < 0)
             return BadRequest(new { erro = "Valores não podem ser negativos." });

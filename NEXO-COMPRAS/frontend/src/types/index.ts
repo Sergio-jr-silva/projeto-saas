@@ -55,6 +55,7 @@ export interface FinanceiroDashboard {
   valorPendente: number;
 }
 
+export interface ReceitaPlano { planoId?: string; plano: string; valorBruto: number; taxas: number; valorLiquido: number; quantidadePagamentos: number; }
 export interface AdminDashboard {
   totalTenants?: number;
   tenantsAtivos?: number;
@@ -62,6 +63,9 @@ export interface AdminDashboard {
   totalEmpresas?: number;
   empresasAtivas?: number;
   empresasBloqueadas?: number;
+  empresasEmTeste?: number;
+  testesExpirados?: number;
+  taxaConversao?: number;
   totalFiliais?: number;
   totalUsuarios: number;
   totalProdutos?: number;
@@ -71,6 +75,7 @@ export interface AdminDashboard {
   totalOrdensServico?: number;
   mrrEstimado: number;
   financeiro?: FinanceiroDashboard;
+  receitaPorPlano?: ReceitaPlano[];
   ultimosTenants?: TenantSummary[];
   ultimasEmpresas?: TenantSummary[];
   statusPlataforma?: string;

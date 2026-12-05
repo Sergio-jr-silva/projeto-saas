@@ -19,7 +19,7 @@ public interface IAssinaturaService
     Task<AssinaturaDetalheDto> ObterAssinaturaAtualAsync(Guid tenantId);
     Task<FaturaDto> RealizarCheckoutAsync(Guid tenantId, CheckoutAssinaturaRequest req);
     Task<bool> CancelarAssinaturaAsync(Guid tenantId, string motivo);
-    Task<bool> ReativarAssinaturaAsync(Guid tenantId);
+    Task<FaturaDto> ReativarAssinaturaAsync(Guid tenantId);
     Task<List<FaturaDto>> ListarFaturasAsync(Guid tenantId);
     Task<bool> ProcessarWebhookAsync(WebhookPagamentoPayload payload);
     Task<(bool Permitido, string Mensagem)> ValidarLimiteAsync(Guid tenantId, string tipoRecurso, int quantidadeSolicitada = 1);
@@ -49,7 +49,7 @@ public class AssinaturaService(
 
         var plano = assinatura?.Plano ?? tenant.Plano ?? await db.Planos.OrderBy(p => p.Mensalidade).FirstAsync();
 
-        var mensalidadeVigente = precificacao.MensalidadeFinal > 0 ? precificacao.MensalidadeFinal : 50.00m;
+        var mensalidadeVigente = plano.Mensalidade > 0m ? plano.Mensalidade : precificacao.MensalidadeFinal;
 
         // Se o tenant ainda não tiver assinatura formal, provisiona a assinatura inicial vinculada à mensalidade dinâmica
         if (assinatura == null)
@@ -59,27 +59,47 @@ public class AssinaturaService(
             {
                 TenantId = tenantId,
                 PlanoId = plano.Id,
-                Status = "Teste",
+                Status = "trialing",
                 Ciclo = "Mensal",
                 Valor = mensalidadeVigente,
                 DataInicio = tenant.DataCriacao,
                 DataFim = tenant.DataCriacao.AddDays(diasTeste),
                 DataRenovacao = tenant.ProximoVencimento ?? tenant.DataCriacao.AddDays(diasTeste),
+                TrialStartedAt = tenant.DataCriacao,
+                TrialEndsAt = tenant.DataCriacao.AddDays(diasTeste),
                 FormaPagamento = "Pix"
             };
             db.Assinaturas.Add(assinatura);
             await db.SaveChangesAsync();
         }
 
-        int diasRestantes = 0;
-        if (assinatura.Status == "Teste" && assinatura.DataFim.HasValue)
+        var now = DateTime.UtcNow;
+        if (string.Equals(assinatura.Status, "Teste", StringComparison.OrdinalIgnoreCase))
+            assinatura.Status = "trialing";
+        if (assinatura.TrialStartedAt == null && string.Equals(assinatura.Status, "trialing", StringComparison.OrdinalIgnoreCase))
+            assinatura.TrialStartedAt = assinatura.DataInicio;
+        if (assinatura.TrialEndsAt == null && string.Equals(assinatura.Status, "trialing", StringComparison.OrdinalIgnoreCase))
+            assinatura.TrialEndsAt = assinatura.DataFim ?? assinatura.DataInicio.AddDays(plano.DiasTeste > 0 ? plano.DiasTeste : 7);
+        if (string.Equals(assinatura.Status, "trialing", StringComparison.OrdinalIgnoreCase)
+            && assinatura.TrialEndsAt.HasValue && now >= assinatura.TrialEndsAt.Value)
         {
-            diasRestantes = Math.Max(0, (int)(assinatura.DataFim.Value - DateTime.UtcNow).TotalDays);
+            assinatura.Status = "trial_expired";
+            tenant.Status = "Ativo";
+            tenant.SituacaoFinanceira = "Inadimplente";
         }
+
+        if (db.ChangeTracker.HasChanges())
+            await db.SaveChangesAsync();
+
+        var trialEnd = assinatura.TrialEndsAt;
+        var diasRestantes = string.Equals(assinatura.Status, "trialing", StringComparison.OrdinalIgnoreCase) && trialEnd.HasValue
+            ? Math.Max(0, (int)Math.Ceiling((trialEnd.Value - now).TotalDays))
+            : 0;
+        var avisoFimTeste = string.Equals(assinatura.Status, "trialing", StringComparison.OrdinalIgnoreCase) && diasRestantes <= 3;
 
         var maxUsuarios = tenant.MaxUsuariosContratado > 0 ? tenant.MaxUsuariosContratado : plano.MaxUsuarios;
         var maxFiliais = tenant.MaxFiliaisContratado > 0 ? tenant.MaxFiliaisContratado : plano.MaxFiliais;
-        var maxProdutos = tenant.MaxProdutosContratado > 0 ? tenant.MaxProdutosContratado : 10000;
+        var maxProdutos = ResolverMaxProdutos(tenant, plano);
         var maxSinc = tenant.MaxSincronizadoresContratado > 0 ? tenant.MaxSincronizadoresContratado : 3;
 
         var limitesDto = new LimitesUsoDto(
@@ -98,7 +118,7 @@ public class AssinaturaService(
         return new AssinaturaDetalheDto(
             Id: assinatura.Id,
             PlanoId: plano.Id,
-            PlanoNome: $"Nexo Compras — Faixa {precificacao.FaixaComercial}",
+            PlanoNome: plano.Nome,
             Status: assinatura.Status,
             Ciclo: assinatura.Ciclo,
             Valor: mensalidadeVigente,
@@ -119,7 +139,13 @@ public class AssinaturaService(
             MensalidadeFinal: mensalidadeVigente,
             SituacaoFinanceira: precificacao.SituacaoFinanceira,
             ProximoVencimento: precificacao.ProximoVencimento,
-            DetalhePrecificacao: precificacao.DetalheCalculo
+            DetalhePrecificacao: precificacao.DetalheCalculo,
+            TrialStartedAt: assinatura.TrialStartedAt,
+            TrialEndsAt: assinatura.TrialEndsAt,
+            CurrentPeriodStart: assinatura.CurrentPeriodStart,
+            CurrentPeriodEnd: assinatura.CurrentPeriodEnd,
+            DiasRestantes: diasRestantes,
+            AvisoFimTeste: avisoFimTeste
         );
     }
 
@@ -154,7 +180,7 @@ public class AssinaturaService(
             {
                 TenantId = tenantId,
                 PlanoId = tenant.PlanoId ?? plano.Id,
-                Status = "Pendente",
+                Status = "pending_payment",
                 Ciclo = ciclo,
                 Valor = valor,
                 DataInicio = agora,
@@ -168,6 +194,7 @@ public class AssinaturaService(
             assinatura.Ciclo = ciclo;
             assinatura.Valor = valor;
             assinatura.FormaPagamento = "Pix";
+            assinatura.Status = "pending_payment";
         }
 
         var fatura = await db.Faturas.FirstOrDefaultAsync(f =>
@@ -247,7 +274,7 @@ public class AssinaturaService(
 
         if (assinatura == null) return false;
 
-        assinatura.Status = "Cancelada";
+        assinatura.Status = "canceled";
         assinatura.DataCancelamento = DateTime.UtcNow;
         assinatura.MotivoCancelamento = string.IsNullOrWhiteSpace(motivo) ? "Cancelado pelo cliente no painel." : motivo.Trim();
 
@@ -255,28 +282,25 @@ public class AssinaturaService(
         return true;
     }
 
-    public async Task<bool> ReativarAssinaturaAsync(Guid tenantId)
+    public async Task<FaturaDto> ReativarAssinaturaAsync(Guid tenantId)
     {
         var assinatura = await db.Assinaturas
             .OrderByDescending(a => a.DataCriacao)
             .FirstOrDefaultAsync(a => a.TenantId == tenantId);
 
-        if (assinatura == null) return false;
+        var status = assinatura?.Status?.Trim().ToLowerInvariant();
+        if (status is "active" or "ativa" or "trialing" or "teste")
+            throw new InvalidOperationException("A assinatura já está ativa ou em período de teste.");
 
-        assinatura.Status = "Ativa";
-        assinatura.DataCancelamento = null;
-        assinatura.MotivoCancelamento = string.Empty;
-        assinatura.DataRenovacao = DateTime.UtcNow.AddDays(30);
+        var tenant = await db.Tenants.FirstOrDefaultAsync(t => t.Id == tenantId)
+            ?? throw new InvalidOperationException("Empresa não encontrada.");
+        var planoId = assinatura?.PlanoId ?? tenant.PlanoId
+            ?? throw new InvalidOperationException("Não há plano associado para gerar a cobrança de renovação.");
 
-        var tenant = await db.Tenants.FindAsync(tenantId);
-        if (tenant != null)
-        {
-            tenant.Status = "Ativo";
-            tenant.SituacaoFinanceira = "Regular";
-        }
-
-        await db.SaveChangesAsync();
-        return true;
+        return await RealizarCheckoutAsync(tenantId, new CheckoutAssinaturaRequest(
+            planoId,
+            assinatura?.Ciclo ?? "Mensal",
+            "Pix"));
     }
 
     public async Task<List<FaturaDto>> ListarFaturasAsync(Guid tenantId)
@@ -324,7 +348,23 @@ public class AssinaturaService(
         {
             if (fatura.GatewayPaymentId != verifiedPayment.PaymentId || fatura.TenantId == Guid.Empty
                 || Math.Abs(fatura.Valor - verifiedPayment.Value) > 0.01m)
+            {
+                db.EventosPagamento.Add(new EventoPagamento
+                {
+                    TenantId = fatura.TenantId == Guid.Empty ? null : fatura.TenantId,
+                    FaturaId = fatura.Id,
+                    Gateway = "Asaas",
+                    GatewayEventId = payload.EventId,
+                    TipoEvento = payload.Evento,
+                    StatusProcessamento = "Erro",
+                    RecebidoEm = now,
+                    ProcessadoEm = now,
+                    PayloadJson = JsonSerializer.Serialize(payload),
+                    ErroProcessamento = "Valor ou identificação da cobrança diverge da fatura esperada."
+                });
+                await db.SaveChangesAsync();
                 return false;
+            }
             tenant = await db.Tenants.IgnoreQueryFilters().FirstOrDefaultAsync(t => t.Id == fatura.TenantId);
         }
         else if (cadastroId.HasValue)
@@ -377,10 +417,12 @@ public class AssinaturaService(
                 if (assinatura != null)
                 {
                     if (fatura.PlanoContratadoId.HasValue) assinatura.PlanoId = fatura.PlanoContratadoId.Value;
-                    assinatura.Status = "Ativa";
+                    assinatura.Status = "active";
                     var days = assinatura.Ciclo == "Anual" ? 365 : 30;
                     assinatura.DataRenovacao = now.AddDays(days);
                     assinatura.DataFim = now.AddDays(days);
+                    assinatura.CurrentPeriodStart = now;
+                    assinatura.CurrentPeriodEnd = now.AddDays(days);
                 }
                 if (tenant != null)
                 {
@@ -628,10 +670,19 @@ public class AssinaturaService(
         }
         else if (tipoRecurso.Equals("Produto", StringComparison.OrdinalIgnoreCase))
         {
-            var maxProdutos = tenant.MaxProdutosContratado > 0 ? tenant.MaxProdutosContratado : plano.MaxProdutos;
+            if (plano.MaxProdutos == 0) return (true, string.Empty);
+            var maxProdutos = ResolverMaxProdutos(tenant, plano);
             var total = await db.Produtos.CountAsync(p => p.TenantId == tenantId && p.Ativo);
             if (total + quantidadeSolicitada > maxProdutos)
                 return (false, $"Limite de produtos contratado atingido ({total}/{maxProdutos}).");
+        }
+        else if (tipoRecurso.Equals("Fornecedor", StringComparison.OrdinalIgnoreCase))
+        {
+            var maxFornecedores = plano.MaxFornecedores;
+            if (maxFornecedores == 0) return (true, string.Empty);
+            var total = await db.Fornecedores.CountAsync(f => f.TenantId == tenantId && f.Ativo);
+            if (total + quantidadeSolicitada > maxFornecedores)
+                return (false, $"Limite de fornecedores contratado atingido ({total}/{maxFornecedores}).");
         }
         else if (tipoRecurso.Equals("OrdemServico", StringComparison.OrdinalIgnoreCase) && !plano.PermiteOrdensServico)
         {
@@ -639,6 +690,15 @@ public class AssinaturaService(
         }
 
         return (true, string.Empty);
+    }
+
+    private static int ResolverMaxProdutos(Tenant tenant, Plano plano)
+    {
+        if (plano.MaxProdutos == 0) return 0;
+        var limiteComercial = Math.Max(0, plano.MaxProdutos);
+        return tenant.MaxProdutosContratado > 0
+            ? Math.Min(tenant.MaxProdutosContratado, limiteComercial)
+            : limiteComercial;
     }
 
     public async Task<SolicitacaoAlteracaoPlano> SolicitarAlteracaoPlanoAsync(Guid tenantId, Guid? usuarioId, string usuarioNome, SolicitarAlteracaoPlanoRequest req)
