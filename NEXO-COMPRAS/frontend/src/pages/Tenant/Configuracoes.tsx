@@ -1040,12 +1040,7 @@ export const Configuracoes: React.FC = () => {
                 </div>
               </div>
 
-              <div style={{ padding: '14px', background: '#f8fafc', borderRadius: '8px', border: '1px solid var(--border)' }}>
-                <div style={{ fontSize: '11.5px', color: 'var(--text-muted)' }}>SINCRONIZADORES ATIVOS</div>
-                <div style={{ fontSize: '18px', fontWeight: 800, color: 'var(--text-main)', marginTop: '4px' }}>
-                  {tenantInfo.totalAgentes}
-                </div>
-              </div>
+
             </div>
           </div>
         </div>

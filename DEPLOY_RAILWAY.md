@@ -208,14 +208,78 @@ pg_restore -h <HOST_DESTINO> -p <PORTA> -U postgres -d nexo -v nexo_backup_20261
 ## 6. BOAS PRÁTICAS DE SEGURANÇA EM PRODUÇÃO
 
 1. **Nunca use a chave JWT padrão em produção:**
-   - Gere uma chave criptográfica de 64 caracteres:
+   - Gere uma chave criptográfica forte:
      ```bash
      openssl rand -base64 48
      ```
-   - Configure no Railway em `Jwt__Secret`.
+   - Configure no Railway em `JWT_SECRET`. Não existe fallback hardcoded; sem o valor o backend não inicia em produção.
 2. **Restringir o CORS:**
    - Nunca deixe `*` em produção. Configure `CORS_ALLOWED_ORIGINS` apenas com seu domínio oficial.
 3. **Senhas Seguras:**
    - A aplicação bloqueia senhas fracas no cadastro (exige mínimo de 10 caracteres, letras maiúsculas, minúsculas e números).
 4. **Isolamento de Tenants:**
    - O isolamento multi-tenant é garantido no núcleo do Entity Framework Core via filtros globais de consulta (`HasQueryFilter`) validados por tokens JWT assinados.
+5. **Armazenamento de arquivos:**
+   - Anexo de cotações, logos de tenant e futuras planilhas/importações/documentos de suporte devem ficar em volume Railway persistente (`STORAGE_ROOT`) ou object storage S3-compatível, nunca no filesystem efêmero do container.
+
+## 7. VARIÁVEIS DE AMBIENTE OBRIGATÓRIAS (SaaS Autônomo)
+
+Copie `.env.example` para `.env` e preencha com os valores do proprietário. Nunca comite `.env` com valores reais.
+
+| Variável | Obrigatório | Descrição |
+|---|---|---|
+| `POSTGRES_USER` / `POSTGRES_PASSWORD` / `POSTGRES_DB` / `POSTGRES_PORT` | Sim | Credenciais do PostgreSQL (Railway gerenciado ou local) |
+| `DATABASE_URL` | Sim | Connection string completa do PostgreSQL (formato Railway) |
+| `ASPNETCORE_ENVIRONMENT` | Sim | `Production` em produção |
+| `PORT` | Sim | Porta de escuta do backend (Railway injeta) |
+| `JWT_SECRET` | **Sim** | Chave de assinatura JWT. Obrigatório, sem fallback. Gere com `openssl rand -base64 48` |
+| `JWT_ISSUER` / `JWT_AUDIENCE` | Sim | Emissor e audiência dos tokens (`https://nexoscompras.com.br`) |
+| `JWT_EXPIRATION_HOURS` | Não | Expiração do token (padrão 24) |
+| `ADMIN_BOOTSTRAP_EMAIL` / `ADMIN_BOOTSTRAP_PASSWORD` | Sim | Usuário administrador master de bootstrap. Sem senha fixa no código |
+| `STORAGE_ROOT` | Sim | Diretório de armazenamento persistente (volume Railway `/app/storage` ou bucket S3) |
+| `CORS_ALLOWED_ORIGINS` | Sim | Origens permitidas em produção (sem `*`) |
+| `PAYMENT_GATEWAY` | Sim | Provedor Pix escolhido (asaas, mercado_pago, stripe...) — com autorização do proprietário |
+| `PAYMENT_API_KEY` / `PAYMENT_WEBHOOK_SECRET` | Sim | Credenciais e segredo de webhook do provedor Pix |
+| `SMTP_HOST` / `SMTP_PORT` / `SMTP_USER` / `SMTP_PASS` | Sim | Servidor de e-mail transacional (quando o proprietário fornecer a conta) |
+| `EMAIL_FROM` / `EMAIL_FROM_NAME` | Sim | Remetente (`suporte@nexoscompras.com.br`, pendente de criação pelo proprietário) |
+| `FRONTEND_URL` / `LANDING_URL` / `API_URL` / `PORTAL_BASE_URL` | Sim | URLs oficiais do domínio `nexoscompras.com.br` |
+
+## 8. DOMÍNIO nexoscompras.com.br — DNS E HTTPS (Railway)
+
+1. No painel da Railway, serviço frontend → **Settings** → **Networking** → **Custom Domain**: `app.nexoscompras.com.br`.
+2. No painel da Railway, serviço backend → **Settings** → **Networking** → **Custom Domain**: `api.nexoscompras.com.br`.
+3. Crie registros DNS do tipo `CNAME` no provedor do domínio (Cloudflare, GoDaddy, Registro.br, etc.) apontando para os registros informados pela Railway. Não inventar endereços IP nem registros DNS.
+4. A Railway emite certificados SSL Let's Encrypt automaticamente e renova antes do vencimento (HTTPS obrigatório em produção).
+5. Atualize `CORS_ALLOWED_ORIGINS` com os domínios oficiais após a geração.
+
+## 9. BACKUP E MIGRAÇÃO POSTGRESQL
+
+### Backup
+```bash
+# Exportar dump do banco em produção
+pg_dump -h <HOST_DO_RAILWAY> -p <PORTA> -U postgres -d railway -F c -b -v -f nexo_backup_$(date +%Y%m%d).dump
+
+# Restaurar dump
+pg_restore -h <HOST_DESTINO> -p <PORTA> -U postgres -d nexo -v nexo_backup_YYYYMMDD.dump
+```
+- Definir política de retenção de backups no Railway/plano contratado.
+- Testar restauração periodicamente em ambiente de homologação.
+
+### Migração
+- O backend executa `DbInitializer.InitializeAsync` na partida (`EnsureCreatedAsync` + scripts `ALTER TABLE` ad hoc idempotentes).
+- Recomendado: migrar para migrações EF Core versionadas antes da Fase 3, evitando drift de esquema.
+
+## 10. E-MAIL TRANSACIONAL / SUPORTE (`suporte@nexoscompras.com.br`)
+
+- Endereço previsto e pendente de criação/configuração pelo proprietário. Não inventar credenciais nem configurações de servidor.
+- Quando a conta for disponibilizada, preencher `SMTP_*` e `EMAIL_FROM=suporte@nexoscompras.com.br` no `.env`.
+- Configurar no provedor do domínio `nexoscompras.com.br`:
+  - **SPF:** autorizar o servidor/provedor de e-mail transacional.
+  - **DKIM:** assinar mensagens com a chave do provedor.
+  - **DMARC:** política de rejeição/quarentena e relatórios.
+- Checklist de validação (quando o proprietário fornecer a conta):
+  1. Enviar e-mail de teste para `suporte@nexoscompras.com.br`.
+  2. Confirmar entrega na caixa de entrada.
+  3. Consultar registros DNS SPF/DKIM/DMARC.
+  4. Confirmar que nenhum e-mail do sistema inclui senhas, tokens ou informações sensíveis (README §10.3).
+

@@ -38,7 +38,7 @@ export const RESERVED_ROUTES = new Set([
   'login', 'admin', 'planos', 'api', 'cadastro', 'recuperar-senha',
   'cotacao', 'portal-servico', 'dashboard', 'produtos', 'fornecedores',
   'cotacoes', 'servicos', 'pedidos', 'relatorios', 'configuracoes',
-  'usuarios', 'filiais', 'assinatura', 'integracao', 'sincronizacao',
+  'usuarios', 'filiais', 'assinatura',
   'historico', 'comparacao', 'economia', 'economias', 'indicadores', 'analise-fornecedores',
   'health', 'static', 'assets'
 ]);

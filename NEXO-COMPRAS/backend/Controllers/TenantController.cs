@@ -14,7 +14,13 @@ namespace Nexo.Api.Controllers;
 [ApiController]
 [Route("api/[controller]")]
 [Authorize(Roles = "TenantAdmin,Buyer,Viewer,PlatformAdmin,AdministradorGeral")]
-public class TenantController(NexoDbContext db, ITenantContext tenant, ITenantConfigService cfgService, IAuditService audit, IFileStorage fileStorage) : ControllerBase
+public class TenantController(
+    NexoDbContext db,
+    ITenantContext tenant,
+    ITenantConfigService cfgService,
+    IAuditService audit,
+    IFileStorage fileStorage,
+    IAssinaturaService assinaturaService) : ControllerBase
 {
     /// <summary>
     /// Resolução pública de slug multi-tenant (/alemdopao, /paonorte, /autopecas).
@@ -98,7 +104,7 @@ public class TenantController(NexoDbContext db, ITenantContext tenant, ITenantCo
             t.Endereco, t.Numero, t.Complemento, t.Bairro, t.Cidade, t.Uf, t.Cep,
             t.LogoUrl, t.LogoMimeType, t.LogoAtualizadaEm,
             Plano = t.Plano == null ? null : new { t.Plano.Id, t.Plano.Nome, t.Plano.MaxUsuarios, t.Plano.MaxFiliais, t.Plano.MaxFornecedores, t.Plano.MaxCotacoesMes },
-            TotalUsuarios = await db.Usuarios.CountAsync(), TotalFiliais = await db.Filiais.CountAsync(), TotalAgentes = await db.Agentes.CountAsync(a => !a.Revogado),
+            TotalUsuarios = await db.Usuarios.CountAsync(), TotalFiliais = await db.Filiais.CountAsync(),
         });
     }
 
@@ -179,9 +185,8 @@ public class TenantController(NexoDbContext db, ITenantContext tenant, ITenantCo
         using (tenant.SystemScope())
             if (await db.Usuarios.AnyAsync(u => u.Email.ToLower() == email)) return BadRequest(new { erro = "Já existe um usuário com este e-mail." });
 
-        var plano = (await db.Tenants.Include(t => t.Plano).FirstAsync()).Plano;
-        if (plano != null && await db.Usuarios.CountAsync() >= plano.MaxUsuarios)
-            return BadRequest(new { erro = $"Limite de {plano.MaxUsuarios} usuários do plano '{plano.Nome}' atingido. Faça upgrade para adicionar mais." });
+        var (allowed, limitMessage) = await assinaturaService.ValidarLimiteAsync(tid, "Usuario");
+        if (!allowed) return BadRequest(new { erro = limitMessage });
 
         var u = new Usuario { Nome = r.Nome.Trim(), Email = email, SenhaHash = Secrets.HashPassword(r.Senha), Perfil = perfil, TenantId = tid };
         db.Usuarios.Add(u);
@@ -192,7 +197,10 @@ public class TenantController(NexoDbContext db, ITenantContext tenant, ITenantCo
 
     [HttpGet("branches")]
     [Authorize(Roles = "PlatformAdmin,AdministradorGeral")]
-    public async Task<IActionResult> Branches() => Ok(await db.Filiais.OrderBy(f => f.Nome).ToListAsync());
+    public async Task<IActionResult> Branches() => Ok(await db.Filiais
+        .OrderBy(f => f.Nome)
+        .Select(f => new { f.Id, f.TenantId, f.Codigo, f.Nome, f.Cnpj, f.Cidade, f.Uf, f.Ativa, f.DataCriacao })
+        .ToListAsync());
 
     [HttpPost("branches")]
     [Authorize(Roles = "PlatformAdmin,AdministradorGeral")]
@@ -201,9 +209,8 @@ public class TenantController(NexoDbContext db, ITenantContext tenant, ITenantCo
         if (string.IsNullOrWhiteSpace(r.Nome)) return BadRequest(new { erro = "Nome da filial é obrigatório." });
         if (!tenant.CurrentTenantId.HasValue) return BadRequest(new { erro = "Nenhum tenant associado ao contexto." });
         var tenantId = tenant.CurrentTenantId.Value;
-        var plano = (await db.Tenants.Include(t => t.Plano).FirstAsync(t => t.Id == tenantId)).Plano;
-        if (plano != null && await db.Filiais.CountAsync(f => f.TenantId == tenantId && f.Ativa) >= plano.MaxFiliais)
-            return BadRequest(new { erro = $"Limite de {plano.MaxFiliais} filiais do plano '{plano.Nome}' atingido." });
+        var (allowed, limitMessage) = await assinaturaService.ValidarLimiteAsync(tenantId, "Filial");
+        if (!allowed) return BadRequest(new { erro = limitMessage });
 
         var cnpjLimpo = CnpjValidator.Clean(r.Cnpj);
         if (!string.IsNullOrWhiteSpace(cnpjLimpo) && !CnpjValidator.IsValid(cnpjLimpo))
@@ -217,14 +224,11 @@ public class TenantController(NexoDbContext db, ITenantContext tenant, ITenantCo
             Cnpj = cnpjLimpo,
             Cidade = r.Cidade?.Trim() ?? "",
             Uf = r.Uf?.Trim().ToUpperInvariant() ?? "",
-            Token = $"FLK-{Guid.NewGuid():N}"[..24].ToUpperInvariant(),
-            TokenGeradoEm = DateTime.UtcNow,
-            TokenRevogado = false,
             Ativa = true
         };
         db.Filiais.Add(f);
         await db.SaveChangesAsync();
-        return Ok(f);
+        return Ok(new { f.Id, f.TenantId, f.Codigo, f.Nome, f.Cnpj, f.Cidade, f.Uf, f.Ativa, f.DataCriacao });
     }
 
     private static ConfiguracaoDto ToDto(ConfiguracaoTenant c) => new(c.Uf, c.RegimeTributario, c.CreditaIcms, c.CreditaIpi, c.PercCreditoPisCofins, c.LeadTimePadraoDias, c.DiasSeguranca, c.DiasCobertura, c.ValidadeCotacaoDias);

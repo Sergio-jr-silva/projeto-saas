@@ -16,16 +16,17 @@ export const TenantDashboard: React.FC = () => {
   const [produtosCount, setProdutosCount] = useState(0);
   const [estoqueBaixoCount, setEstoqueBaixoCount] = useState(0);
   const [fornecedoresCount, setFornecedoresCount] = useState(0);
-  const [agentesOnline, setAgentesOnline] = useState(0);
+  const [economia, setEconomia] = useState<number | null>(null);
 
   useEffect(() => {
     // Carrega contagens do tenant atual
     api.get<{ total: number }>('/produtos?size=1').then((res) => setProdutosCount(res.total)).catch(() => {});
     api.get<{ total: number }>('/produtos?estoqueBaixo=true&size=1').then((res) => setEstoqueBaixoCount(res.total)).catch(() => {});
     api.get<any[]>('/fornecedores').then((res) => setFornecedoresCount(res.length)).catch(() => {});
-    api.get<any[]>('/integration/agents').then((res) => {
-      setAgentesOnline(res.filter((a) => a.status === 'Online').length);
-    }).catch(() => {});
+    api.get<any>('/relatorios/economia').then((res) => {
+      const v = Number(res?.economiaReal ?? res?.economiaRealizada ?? res?.totalEconomia ?? 0);
+      setEconomia(Number.isFinite(v) ? v : 0);
+    }).catch(() => setEconomia(0));
   }, []);
 
   return (
@@ -55,7 +56,7 @@ export const TenantDashboard: React.FC = () => {
             ECONOMIA REALIZADA
           </div>
           <div style={{ fontSize: '26px', fontWeight: 800, color: 'var(--green)', margin: '6px 0' }}>
-            R$ 0,00
+            {economia === null ? '...' : `R$ ${economia.toFixed(2).replace('.', ',')}`}
           </div>
           <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
             Negociações fechadas pelo app
@@ -70,7 +71,7 @@ export const TenantDashboard: React.FC = () => {
             {produtosCount}
           </div>
           <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
-            Sincronizados via ERP / manuais
+            Cadastrados ou importados por planilha
           </div>
         </div>
 

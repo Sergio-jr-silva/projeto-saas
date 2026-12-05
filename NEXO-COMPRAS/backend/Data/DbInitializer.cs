@@ -150,6 +150,57 @@ public static class DbInitializer
             try { await context.Database.ExecuteSqlRawAsync(sql); } catch { }
         }
 
+        // SaaS Aut?nomo (idempotente, sem destrui??o)
+        var patchesSaas = new[]
+        {
+            @"ALTER TABLE IF EXISTS ""Planos"" ADD COLUMN IF NOT EXISTS ""MaxProdutos"" integer NOT NULL DEFAULT 1000;",
+            @"ALTER TABLE IF EXISTS ""Planos"" ADD COLUMN IF NOT EXISTS ""PermiteOrdensServico"" boolean NOT NULL DEFAULT TRUE;",
+            @"ALTER TABLE IF EXISTS ""Planos"" ADD COLUMN IF NOT EXISTS ""PermiteRelatoriosAvancados"" boolean NOT NULL DEFAULT FALSE;",
+            @"ALTER TABLE IF EXISTS ""Planos"" ADD COLUMN IF NOT EXISTS ""PermiteAssistenteVirtual"" boolean NOT NULL DEFAULT FALSE;",
+            @"ALTER TABLE IF EXISTS ""Planos"" ADD COLUMN IF NOT EXISTS ""VisivelLandingPage"" boolean NOT NULL DEFAULT TRUE;",
+            @"ALTER TABLE IF EXISTS ""Planos"" ADD COLUMN IF NOT EXISTS ""DiasToleranciaInadimplencia"" integer NOT NULL DEFAULT 3;",
+            @"ALTER TABLE IF EXISTS ""Faturas"" ADD COLUMN IF NOT EXISTS ""DataExpiracaoPagamento"" timestamp with time zone;",
+            @"ALTER TABLE IF EXISTS ""Faturas"" ADD COLUMN IF NOT EXISTS ""GatewayPaymentId"" character varying(120) NOT NULL DEFAULT '';",
+            @"ALTER TABLE IF EXISTS ""Faturas"" ADD COLUMN IF NOT EXISTS ""PlanoContratadoId"" uuid;",
+            @"ALTER TABLE IF EXISTS ""Faturas"" ADD COLUMN IF NOT EXISTS ""TaxaGateway"" numeric(12,2);",
+            @"ALTER TABLE IF EXISTS ""Faturas"" ADD COLUMN IF NOT EXISTS ""ValorLiquido"" numeric(12,2);",
+            @"ALTER TABLE IF EXISTS ""Faturas"" ADD COLUMN IF NOT EXISTS ""ValorReembolso"" numeric(12,2);",
+            @"ALTER TABLE IF EXISTS ""Faturas"" ADD COLUMN IF NOT EXISTS ""DataReembolso"" timestamp with time zone;",
+            @"ALTER TABLE IF EXISTS ""TransacoesPagamento"" ADD COLUMN IF NOT EXISTS ""GatewayEventId"" character varying(120) NOT NULL DEFAULT '';",
+            @"ALTER TABLE IF EXISTS ""TransacoesPagamento"" ADD COLUMN IF NOT EXISTS ""DataExpiracao"" timestamp with time zone;",
+            @"ALTER TABLE IF EXISTS ""TransacoesPagamento"" ADD COLUMN IF NOT EXISTS ""TaxaGateway"" numeric(12,2);",
+            @"ALTER TABLE IF EXISTS ""TransacoesPagamento"" ADD COLUMN IF NOT EXISTS ""ValorLiquido"" numeric(12,2);",
+            @"ALTER TABLE IF EXISTS ""TransacoesPagamento"" ADD COLUMN IF NOT EXISTS ""ValorReembolso"" numeric(12,2);",
+            @"ALTER TABLE IF EXISTS ""TransacoesPagamento"" ADD COLUMN IF NOT EXISTS ""DataReembolso"" timestamp with time zone;",
+            @"CREATE INDEX IF NOT EXISTS ""IX_Faturas_GatewayPaymentId"" ON ""Faturas"" (""GatewayPaymentId"");",
+            @"CREATE INDEX IF NOT EXISTS ""IX_TransacoesPagamento_Gateway_GatewayEventId"" ON ""TransacoesPagamento"" (""Gateway"", ""GatewayEventId"");",
+            @"CREATE TABLE IF NOT EXISTS ""eventos_pagamento"" (""Id"" uuid NOT NULL PRIMARY KEY, ""DataCriacao"" timestamp with time zone NOT NULL, ""DataAtualizacao"" timestamp with time zone, ""TenantId"" uuid, ""FaturaId"" uuid, ""TransacaoPagamentoId"" uuid, ""Gateway"" character varying(40) NOT NULL DEFAULT '', ""GatewayEventId"" character varying(120) NOT NULL DEFAULT '', ""TipoEvento"" character varying(80) NOT NULL DEFAULT '', ""StatusProcessamento"" character varying(30) NOT NULL DEFAULT 'Recebido', ""RecebidoEm"" timestamp with time zone NOT NULL, ""ProcessadoEm"" timestamp with time zone, ""PayloadJson"" text NOT NULL DEFAULT '{}', ""ErroProcessamento"" character varying(1000) NOT NULL DEFAULT '');",
+            @"ALTER TABLE IF EXISTS ""eventos_pagamento"" ALTER COLUMN ""TenantId"" DROP NOT NULL;",
+            @"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_eventos_pagamento_Gateway_GatewayEventId"" ON ""eventos_pagamento"" (""Gateway"", ""GatewayEventId"");",
+            @"CREATE INDEX IF NOT EXISTS ""IX_eventos_pagamento_TenantId_RecebidoEm"" ON ""eventos_pagamento"" (""TenantId"", ""RecebidoEm"");",
+            @"CREATE TABLE IF NOT EXISTS ""cadastros_pendentes"" (""Id"" uuid NOT NULL PRIMARY KEY, ""DataCriacao"" timestamp with time zone NOT NULL, ""DataAtualizacao"" timestamp with time zone, ""RazaoSocial"" character varying(200) NOT NULL DEFAULT '', ""NomeFantasia"" character varying(200) NOT NULL DEFAULT '', ""Cnpj"" character varying(14) NOT NULL DEFAULT '', ""Email"" character varying(150) NOT NULL DEFAULT '', ""Telefone"" character varying(30) NOT NULL DEFAULT '', ""AdminNome"" character varying(150) NOT NULL DEFAULT '', ""AdminEmail"" character varying(150) NOT NULL DEFAULT '', ""AdminSenhaHash"" character varying(100) NOT NULL DEFAULT '', ""PlanoId"" uuid NOT NULL, ""Uf"" character varying(2) NOT NULL DEFAULT '', ""Slug"" character varying(80) NOT NULL DEFAULT '', ""Valor"" numeric(12,2) NOT NULL DEFAULT 0, ""Status"" character varying(30) NOT NULL DEFAULT 'Pendente', ""GatewayPaymentId"" character varying(120) NOT NULL DEFAULT '', ""GatewayCustomerId"" character varying(120) NOT NULL DEFAULT '', ""PixQrCode"" text NOT NULL DEFAULT '', ""PixCopiaECola"" text NOT NULL DEFAULT '', ""UrlPagamento"" character varying(500) NOT NULL DEFAULT '', ""ExpiraEm"" timestamp with time zone NOT NULL, ""TenantProvisionadoId"" uuid, ""Erro"" character varying(1000) NOT NULL DEFAULT '');",
+            @"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_cadastros_pendentes_Cnpj"" ON ""cadastros_pendentes"" (""Cnpj"");",
+            @"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_cadastros_pendentes_GatewayPaymentId"" ON ""cadastros_pendentes"" (""GatewayPaymentId"") WHERE ""GatewayPaymentId"" <> '';",
+            @"CREATE TABLE IF NOT EXISTS ""chamados_suporte"" (""Id"" uuid NOT NULL PRIMARY KEY, ""DataCriacao"" timestamp with time zone NOT NULL, ""DataAtualizacao"" timestamp with time zone, ""TenantId"" uuid NOT NULL, ""UsuarioId"" uuid, ""Protocolo"" character varying(20) NOT NULL DEFAULT '', ""Assunto"" character varying(200) NOT NULL DEFAULT '', ""Categoria"" character varying(80) NOT NULL DEFAULT '', ""Descricao"" text NOT NULL DEFAULT '', ""Status"" character varying(30) NOT NULL DEFAULT 'Aberto', ""Prioridade"" character varying(20) NOT NULL DEFAULT 'Normal', ""EmpresaNome"" character varying(200) NOT NULL DEFAULT '', ""EmpresaCnpj"" character varying(20) NOT NULL DEFAULT '', ""UsuarioNome"" character varying(150) NOT NULL DEFAULT '', ""UsuarioEmail"" character varying(150) NOT NULL DEFAULT '', ""PaginaOrigem"" character varying(300) NOT NULL DEFAULT '', ""VersaoApp"" character varying(40) NOT NULL DEFAULT '', ""ObservacoesInternas"" text NOT NULL DEFAULT '', ""UltimaRespostaEm"" timestamp with time zone, ""EncerradoEm"" timestamp with time zone);",
+            @"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_chamados_suporte_Protocolo"" ON ""chamados_suporte"" (""Protocolo"");",
+            @"CREATE INDEX IF NOT EXISTS ""IX_chamados_suporte_TenantId_DataCriacao"" ON ""chamados_suporte"" (""TenantId"", ""DataCriacao"");",
+            @"CREATE INDEX IF NOT EXISTS ""IX_chamados_suporte_TenantId_Status"" ON ""chamados_suporte"" (""TenantId"", ""Status"");",
+            @"CREATE TABLE IF NOT EXISTS ""mensagens_chamado_suporte"" (""Id"" uuid NOT NULL PRIMARY KEY, ""DataCriacao"" timestamp with time zone NOT NULL, ""DataAtualizacao"" timestamp with time zone, ""TenantId"" uuid NOT NULL, ""ChamadoSuporteId"" uuid NOT NULL, ""UsuarioId"" uuid, ""AutorNome"" character varying(150) NOT NULL DEFAULT '', ""AutorEmail"" character varying(150) NOT NULL DEFAULT '', ""TipoAutor"" character varying(20) NOT NULL DEFAULT 'Cliente', ""Mensagem"" text NOT NULL DEFAULT '', ""Interna"" boolean NOT NULL DEFAULT FALSE, ""Canal"" character varying(20) NOT NULL DEFAULT 'Sistema', ""MetadataJson"" text NOT NULL DEFAULT '{}');",
+            @"CREATE INDEX IF NOT EXISTS ""IX_mensagens_chamado_suporte_TenantId_Chamado_DataCriacao"" ON ""mensagens_chamado_suporte"" (""TenantId"", ""ChamadoSuporteId"", ""DataCriacao"");",
+            @"CREATE TABLE IF NOT EXISTS ""anexos_chamado_suporte"" (""Id"" uuid NOT NULL PRIMARY KEY, ""DataCriacao"" timestamp with time zone NOT NULL, ""DataAtualizacao"" timestamp with time zone, ""TenantId"" uuid NOT NULL, ""ChamadoSuporteId"" uuid NOT NULL, ""MensagemChamadoSuporteId"" uuid, ""NomeArquivo"" character varying(255) NOT NULL DEFAULT '', ""ContentType"" character varying(120) NOT NULL DEFAULT '', ""Tamanho"" bigint NOT NULL DEFAULT 0, ""CaminhoStorage"" character varying(500) NOT NULL DEFAULT '');",
+            @"CREATE INDEX IF NOT EXISTS ""IX_anexos_chamado_suporte_TenantId_Chamado"" ON ""anexos_chamado_suporte"" (""TenantId"", ""ChamadoSuporteId"");",
+            @"CREATE TABLE IF NOT EXISTS ""importacoes_produto"" (""Id"" uuid NOT NULL PRIMARY KEY, ""DataCriacao"" timestamp with time zone NOT NULL, ""DataAtualizacao"" timestamp with time zone, ""TenantId"" uuid NOT NULL, ""UsuarioId"" uuid, ""NomeArquivo"" character varying(255) NOT NULL DEFAULT '', ""TipoArquivo"" character varying(20) NOT NULL DEFAULT '', ""Status"" character varying(40) NOT NULL DEFAULT 'Pendente', ""TotalLinhas"" integer NOT NULL DEFAULT 0, ""LinhasProcessadas"" integer NOT NULL DEFAULT 0, ""LinhasComSucesso"" integer NOT NULL DEFAULT 0, ""LinhasComErro"" integer NOT NULL DEFAULT 0, ""IniciadaEm"" timestamp with time zone, ""ConcluidaEm"" timestamp with time zone, ""Mensagem"" character varying(1000) NOT NULL DEFAULT '', ""ResumoJson"" text NOT NULL DEFAULT '{}');",
+            @"CREATE INDEX IF NOT EXISTS ""IX_importacoes_produto_TenantId_DataCriacao"" ON ""importacoes_produto"" (""TenantId"", ""DataCriacao"");",
+            @"CREATE TABLE IF NOT EXISTS ""importacao_produto_erros"" (""Id"" uuid NOT NULL PRIMARY KEY, ""DataCriacao"" timestamp with time zone NOT NULL, ""DataAtualizacao"" timestamp with time zone, ""TenantId"" uuid NOT NULL, ""ImportacaoProdutoId"" uuid NOT NULL, ""NumeroLinha"" integer NOT NULL DEFAULT 0, ""Coluna"" character varying(120) NOT NULL DEFAULT '', ""Valor"" character varying(500) NOT NULL DEFAULT '', ""Mensagem"" character varying(1000) NOT NULL DEFAULT '', ""DadosLinhaJson"" text NOT NULL DEFAULT '{}');",
+            @"CREATE INDEX IF NOT EXISTS ""IX_importacao_produto_erros_TenantId_Importacao"" ON ""importacao_produto_erros"" (""TenantId"", ""ImportacaoProdutoId"");",
+            @"CREATE TABLE IF NOT EXISTS ""notificacoes"" (""Id"" uuid NOT NULL PRIMARY KEY, ""DataCriacao"" timestamp with time zone NOT NULL, ""DataAtualizacao"" timestamp with time zone, ""TenantId"" uuid NOT NULL, ""UsuarioId"" uuid, ""Tipo"" character varying(60) NOT NULL DEFAULT '', ""Titulo"" character varying(200) NOT NULL DEFAULT '', ""Mensagem"" character varying(2000) NOT NULL DEFAULT '', ""Link"" character varying(500) NOT NULL DEFAULT '', ""Lida"" boolean NOT NULL DEFAULT FALSE, ""LidaEm"" timestamp with time zone, ""ReferenciaTipo"" character varying(60) NOT NULL DEFAULT '', ""ReferenciaId"" character varying(80) NOT NULL DEFAULT '', ""MetadataJson"" text NOT NULL DEFAULT '{}');",
+            @"CREATE INDEX IF NOT EXISTS ""IX_notificacoes_TenantId_Usuario_Lida_DataCriacao"" ON ""notificacoes"" (""TenantId"", ""UsuarioId"", ""Lida"", ""DataCriacao"");"
+        };
+        foreach (var sql in patchesSaas)
+        {
+            try { await context.Database.ExecuteSqlRawAsync(sql); } catch { }
+        }
+
         try
         {
             await context.Database.ExecuteSqlRawAsync(@"
@@ -638,24 +689,8 @@ public static class DbInitializer
         }
         catch { }
 
-        // Garantir que tabelas operacionais utilizem o isolamento multitenant de alto desempenho via EF Core Global Query Filters
-        var tablesWithTenant = new[]
-        {
-            "Produtos", "Fornecedores", "Cotacoes", "PedidosCompra", "Agentes",
-            "Assinaturas", "Filiais", "ConfiguracoesTenant", "Sincronizacoes", "SincronizacaoErros",
-            "Faturas", "EstoquesFilial", "SolicitacoesTransferencia", "SolicitacaoTransferenciaItem",
-            "CotacoesServico", "AtividadesServico", "FornecedoresServico", "AcessosFornecedorServico",
-            "PropostasServico", "PropostaServicoEtapas", "AnexosServico", "OrdensServico"
-        };
-
-        foreach (var table in tablesWithTenant)
-        {
-            try
-            {
-                await context.Database.ExecuteSqlRawAsync("ALTER TABLE \"" + table + "\" DISABLE ROW LEVEL SECURITY;");
-            }
-            catch { }
-        }
+        // RLS ? aplicado por migration/script versionado (database/scripts/003_rls_policies.sql).
+        // N?o desabilitar RLS aqui: o isolamento depende de policies + app.tenant_id/app.bypass_rls.
 
         // 1. Seed Planos
         if (!await context.Planos.IgnoreQueryFilters().AnyAsync())
@@ -727,18 +762,28 @@ public static class DbInitializer
         var masterAdmin = await context.Usuarios.IgnoreQueryFilters().FirstOrDefaultAsync(u => u.Email == masterEmail);
         if (masterAdmin == null)
         {
-            var admin = new Usuario
+            var masterPassword = Environment.GetEnvironmentVariable("ADMIN_BOOTSTRAP_PASSWORD");
+            if (string.IsNullOrWhiteSpace(masterPassword))
+                masterPassword = Environment.GetEnvironmentVariable("NEXO_SEED_MASTER_ADMIN_PASSWORD");
+            if (!string.IsNullOrWhiteSpace(masterPassword))
             {
-                Nome = "Administrador Geral",
-                Email = masterEmail,
-                SenhaHash = BCrypt.Net.BCrypt.HashPassword("34777126Pe@"),
-                Perfil = "AdministradorGeral",
-                Ativo = true,
-                TenantId = null
-            };
+                var admin = new Usuario
+                {
+                    Nome = "Administrador Geral",
+                    Email = masterEmail,
+                    SenhaHash = BCrypt.Net.BCrypt.HashPassword(masterPassword),
+                    Perfil = "AdministradorGeral",
+                    Ativo = true,
+                    TenantId = null
+                };
 
-            await context.Usuarios.AddAsync(admin);
-            try { await context.SaveChangesAsync(); } catch { /* Concorrência em testes */ }
+                await context.Usuarios.AddAsync(admin);
+                try { await context.SaveChangesAsync(); } catch { /* Concorr?ncia em testes */ }
+            }
+            else
+            {
+                Console.WriteLine("[DbInitializer] Defina ADMIN_BOOTSTRAP_PASSWORD ou NEXO_SEED_MASTER_ADMIN_PASSWORD para habilitar o seed do Administrador Geral.");
+            }
         }
         else
         {

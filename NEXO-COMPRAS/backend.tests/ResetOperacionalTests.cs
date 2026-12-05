@@ -31,6 +31,8 @@ public class ResetOperacionalTests : IClassFixture<WebApplicationFactory<Program
     [Fact]
     public async Task ExecutarResetOperacional_LimpaTodosOsDadosDeTeste_EMantemApenasAdministradorGeral()
     {
+        var bootstrapPassword = Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32));
+        using var bootstrapPasswordEnvironment = new EnvironmentVariableScope("ADMIN_BOOTSTRAP_PASSWORD", bootstrapPassword);
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<NexoDbContext>();
         var resetService = scope.ServiceProvider.GetRequiredService<DatabaseResetService>();
@@ -90,7 +92,7 @@ public class ResetOperacionalTests : IClassFixture<WebApplicationFactory<Program
         var loginRes = await client.PostAsJsonAsync("/api/auth/login", new
         {
             email = DatabaseResetService.MasterEmail,
-            senha = DatabaseResetService.MasterInitialPassword
+            senha = bootstrapPassword
         });
 
         Assert.Equal(HttpStatusCode.OK, loginRes.StatusCode);
@@ -146,5 +148,20 @@ public class ResetOperacionalTests : IClassFixture<WebApplicationFactory<Program
         Assert.True(reportFinal.Sucesso);
         Assert.Equal(0, await db.Tenants.IgnoreQueryFilters().CountAsync());
         Assert.Equal(1, await db.Usuarios.IgnoreQueryFilters().CountAsync());
+    }
+
+    private sealed class EnvironmentVariableScope : IDisposable
+    {
+        private readonly string name;
+        private readonly string? previousValue;
+
+        public EnvironmentVariableScope(string name, string value)
+        {
+            this.name = name;
+            previousValue = Environment.GetEnvironmentVariable(name);
+            Environment.SetEnvironmentVariable(name, value);
+        }
+
+        public void Dispose() => Environment.SetEnvironmentVariable(name, previousValue);
     }
 }

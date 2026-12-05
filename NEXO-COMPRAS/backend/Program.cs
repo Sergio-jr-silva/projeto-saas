@@ -1,6 +1,6 @@
 using System.Text;
 using System.Threading.RateLimiting;
-using Microsoft.AspNetCore.Authentication;
+using System.Security.Cryptography;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
@@ -27,7 +27,9 @@ var envDbUrl = Environment.GetEnvironmentVariable("DATABASE_URL");
 var cfgConn = builder.Configuration.GetConnectionString("DefaultConnection");
 var rawConn = !string.IsNullOrWhiteSpace(envDbUrl) ? envDbUrl
     : (!string.IsNullOrWhiteSpace(cfgConn) ? cfgConn
-    : "Host=127.0.0.1;Port=5433;Database=nexo;Username=postgres;Password=postgres");
+    : builder.Environment.IsDevelopment() || builder.Environment.IsEnvironment("Testing")
+        ? "Host=127.0.0.1;Port=5433;Database=nexo;Username=postgres"
+        : throw new InvalidOperationException("DATABASE_URL ou ConnectionStrings:DefaultConnection deve estar configurada."));
 var connectionString = ParseConnectionString(rawConn);
 
 builder.Services.AddScoped<TenantConnectionInterceptor>();
@@ -41,7 +43,12 @@ builder.Services.AddDbContext<NexoDbContext>((sp, options) =>
 builder.Services.AddScoped<ITenantContext, TenantContext>();
 
 var cfgJwtSecret = Environment.GetEnvironmentVariable("JWT_SECRET") ?? builder.Configuration["Jwt:Secret"];
-var jwtSecret = !string.IsNullOrWhiteSpace(cfgJwtSecret) ? cfgJwtSecret : "NexoComprasSaaSSecretKey2026SuperSecureKeyWith32CharsMin!";
+var isDevelopmentOrTesting = builder.Environment.IsDevelopment() || builder.Environment.IsEnvironment("Testing");
+if (string.IsNullOrWhiteSpace(cfgJwtSecret) && !isDevelopmentOrTesting)
+    throw new InvalidOperationException("JWT_SECRET deve estar configurada fora dos ambientes Development e Testing.");
+var jwtSecret = !string.IsNullOrWhiteSpace(cfgJwtSecret)
+    ? cfgJwtSecret
+    : Convert.ToBase64String(RandomNumberGenerator.GetBytes(64));
 var cfgIssuer = builder.Configuration["Jwt:Issuer"];
 var jwtIssuer = !string.IsNullOrWhiteSpace(cfgIssuer) ? cfgIssuer : "https://nexoscompras.com.br";
 var cfgAudience = builder.Configuration["Jwt:Audience"];
@@ -64,6 +71,10 @@ builder.Services.AddScoped<IAssinaturaService, AssinaturaService>();
 builder.Services.AddScoped<IPrecificacaoService, PrecificacaoService>();
 builder.Services.AddScoped<IFilialService, FilialService>();
 builder.Services.AddSingleton<IFileStorage, LocalFileStorage>();
+builder.Services.AddSingleton<IEmailService, SmtpEmailService>();
+builder.Services.AddHttpClient<AsaasPaymentGateway>();
+builder.Services.AddScoped<IPaymentGateway>(sp => sp.GetRequiredService<AsaasPaymentGateway>());
+builder.Services.AddSingleton<ISupportFileStorage, SupportFileStorage>();
 builder.Services.AddScoped<DatabaseResetService>();
 
 // 4. Rate Limiting
@@ -103,6 +114,24 @@ builder.Services.AddRateLimiter(options =>
             _ => new FixedWindowRateLimiterOptions
             {
                 PermitLimit = 120,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0
+            }));
+    options.AddPolicy("webhook", httpContext =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 30,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0
+            }));
+    options.AddPolicy("support", httpContext =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 10,
                 Window = TimeSpan.FromMinutes(1),
                 QueueLimit = 0
             }));
@@ -146,7 +175,7 @@ builder.Services.AddAuthentication(options =>
         ClockSkew = TimeSpan.Zero
     };
 })
-.AddScheme<AuthenticationSchemeOptions, AgentAuthHandler>("Agent", _ => { });
+;
 
 // 6. CORS para Domínio Oficial nexoscompras.com.br, Railway e Ambiente de Desenvolvimento
 var allowedOriginsEnv = Environment.GetEnvironmentVariable("CORS_ALLOWED_ORIGINS");

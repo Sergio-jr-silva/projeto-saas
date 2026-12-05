@@ -72,11 +72,17 @@ public class Plano : BaseEntity
     public string Nome { get; set; } = string.Empty;
     public decimal Mensalidade { get; set; }
     public decimal PrecoAnual { get; set; } // Valor anual com desconto (ex: 10x mensalidade)
-    public int DiasTeste { get; set; } = 14;  // Período de teste gratuito
+    public int DiasTeste { get; set; } = 14;  // Per?odo de teste gratuito
     public int MaxUsuarios { get; set; }
     public int MaxFiliais { get; set; }
+    public int MaxProdutos { get; set; } = 1000;
     public int MaxFornecedores { get; set; }
     public int MaxCotacoesMes { get; set; }
+    public bool PermiteOrdensServico { get; set; } = true;
+    public bool PermiteRelatoriosAvancados { get; set; } = false;
+    public bool PermiteAssistenteVirtual { get; set; } = false;
+    public bool VisivelLandingPage { get; set; } = true;
+    public int DiasToleranciaInadimplencia { get; set; } = 3;
     public string RecursosJson { get; set; } = "{}";
     public bool Ativo { get; set; } = true;
 }
@@ -108,19 +114,26 @@ public class Fatura : BaseEntity, ITenantEntity
     public Tenant? Tenant { get; set; }
     public Guid? AssinaturaId { get; set; }
     public Assinatura? Assinatura { get; set; }
+    public Guid? PlanoContratadoId { get; set; }
     public string Numero { get; set; } = string.Empty;
     public string Descricao { get; set; } = string.Empty;
     public decimal Valor { get; set; }
-    public string Status { get; set; } = "Pendente"; // Pendente, Paga, Vencida, Cancelada
+    public string Status { get; set; } = "Pendente"; // Pendente, Paga, Vencida, Cancelada, Reembolsada, Expirada
     public DateTime DataEmissao { get; set; } = DateTime.UtcNow;
     public DateTime DataVencimento { get; set; }
     public DateTime? DataPagamento { get; set; }
+    public DateTime? DataExpiracaoPagamento { get; set; }
     public string MetodoPagamento { get; set; } = "Pix"; // Pix, Cartao, Boleto
     public string PixQrCode { get; set; } = string.Empty;
     public string PixCopiaECola { get; set; } = string.Empty;
     public string UrlBoleto { get; set; } = string.Empty;
     public string GatewayTransacaoId { get; set; } = string.Empty;
+    public string GatewayPaymentId { get; set; } = string.Empty;
     public string ComprovanteUrl { get; set; } = string.Empty;
+    public decimal? TaxaGateway { get; set; }
+    public decimal? ValorLiquido { get; set; }
+    public decimal? ValorReembolso { get; set; }
+    public DateTime? DataReembolso { get; set; }
 }
 
 public class Usuario : BaseEntity
@@ -381,6 +394,7 @@ public class TransacaoPagamento : BaseEntity, ITenantEntity
     public Assinatura? Assinatura { get; set; }
     public string Gateway { get; set; } = "Configuravel";
     public string GatewayTransacaoId { get; set; } = string.Empty;
+    public string GatewayEventId { get; set; } = string.Empty;
     public string Evento { get; set; } = string.Empty; // fatura.gerada, fatura.paga, fatura.vencida, fatura.falha, assinatura.suspensa, assinatura.reativada
     public decimal Valor { get; set; }
     public string Status { get; set; } = "Pendente";
@@ -388,6 +402,11 @@ public class TransacaoPagamento : BaseEntity, ITenantEntity
     public string ComprovanteUrl { get; set; } = string.Empty;
     public string PayloadJson { get; set; } = "{}";
     public DateTime? ConfirmadoEm { get; set; }
+    public DateTime? DataExpiracao { get; set; }
+    public decimal? TaxaGateway { get; set; }
+    public decimal? ValorLiquido { get; set; }
+    public decimal? ValorReembolso { get; set; }
+    public DateTime? DataReembolso { get; set; }
 }
 
 /// <summary>Solicitações de alteração de plano/módulos enviadas pelo cliente para aprovação do Admin Geral.</summary>

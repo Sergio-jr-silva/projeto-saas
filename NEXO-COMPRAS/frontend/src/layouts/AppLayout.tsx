@@ -16,18 +16,18 @@ import {
   TrendingDown,
   Building2,
   Database,
-  RefreshCw,
   ShieldCheck,
   Settings,
   LogOut,
   ShieldAlert,
-  Server,
   Store,
   CreditCard,
   Wrench,
   Menu,
-  X
+  X,
+  LifeBuoy
 } from 'lucide-react';
+import { AssistantWidget } from '../components/AssistantWidget';
 
 export const AppLayout: React.FC = () => {
   const { user, tenant, logout } = useAuth();
@@ -174,14 +174,14 @@ export const AppLayout: React.FC = () => {
               <NavItem to="/admin/tenants" icon={Building2} label="Empresas Cadastradas" />
               <NavItem to="/admin/empresas/nova" icon={PlusCircle} label="Cadastrar Empresa" />
 
-              <SectionTitle title="INFRAESTRUTURA & ERP" />
+              <SectionTitle title="ESTRUTURA" />
               <NavItem to="/admin/filiais" icon={Store} label="Filiais Globais" />
-              <NavItem to="/admin/sincronizadores" icon={RefreshCw} label="Sincronizadores SINc" />
 
               <SectionTitle title="ACESSO & COMERCIAL" />
               <NavItem to="/admin/precificacao" icon={CreditCard} label="Precificação Dinâmica" />
               <NavItem to="/admin/usuarios" icon={Users} label="Usuários de Clientes" />
               <NavItem to="/admin/plans" icon={Database} label="Planos Comerciais" />
+              <NavItem to="/admin/suporte" icon={LifeBuoy} label="Gestão de Suporte" />
             </>
           ) : (
             /* =======================================================
@@ -214,6 +214,7 @@ export const AppLayout: React.FC = () => {
               <SectionTitle title="SISTEMA" />
               <NavItem to="/usuarios" icon={ShieldCheck} label="Usuários e Permissões" />
               <NavItem to="/assinatura" icon={CreditCard} label="Assinatura" />
+              <NavItem to="/ajuda" icon={LifeBuoy} label="Ajuda e Suporte" />
               <NavItem to="/configuracoes" icon={Settings} label="Configurações" />
             </>
           )}
@@ -344,6 +345,7 @@ export const AppLayout: React.FC = () => {
           </ErrorBoundary>
         </main>
       </div>
+      {!isPlatformAdmin && <AssistantWidget />}
     </div>
   );
 };

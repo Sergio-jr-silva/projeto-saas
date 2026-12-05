@@ -22,15 +22,13 @@ public interface IFilialService
     Task<(SolicitacaoTransferenciaDto? Transferencia, string? Erro)> CriarTransferenciaAsync(Guid tenantId, Guid usuarioId, string usuarioNome, CriarTransferenciaRequest req);
     Task<List<SolicitacaoTransferenciaDto>> ListarTransferenciasAsync(Guid tenantId);
     Task<SolicitacaoTransferenciaDto?> AtualizarStatusTransferenciaAsync(Guid tenantId, Guid transferenciaId, Guid usuarioId, string usuarioNome, AtualizarStatusTransferenciaRequest req);
-    Task<(string? NovoToken, string? Erro)> RenovarTokenAsync(Guid tenantId, Guid filialId);
-    Task<bool> RevogarTokenAsync(Guid tenantId, Guid filialId);
 }
 
 public class FilialService(NexoDbContext db, IAssinaturaService assinaturaService) : IFilialService
 {
     public async Task<List<FilialDto>> ListarFiliaisAsync(Guid tenantId)
     {
-        var filiais = await db.Filiais.Include(f => f.Agente)
+        var filiais = await db.Filiais
             .Where(f => f.TenantId == tenantId && f.Ativa)
             .OrderBy(f => f.Codigo)
             .ToListAsync();
@@ -40,7 +38,7 @@ public class FilialService(NexoDbContext db, IAssinaturaService assinaturaServic
 
     public async Task<FilialDto?> ObterFilialPorIdAsync(Guid tenantId, Guid filialId)
     {
-        var filial = await db.Filiais.Include(f => f.Agente)
+        var filial = await db.Filiais
             .FirstOrDefaultAsync(f => f.TenantId == tenantId && f.Id == filialId && f.Ativa);
 
         return filial == null ? null : ToFilialDto(filial);
@@ -76,42 +74,12 @@ public class FilialService(NexoDbContext db, IAssinaturaService assinaturaServic
         filial.Telefone = req.Telefone?.Trim() ?? string.Empty;
         filial.Email = req.Email?.Trim().ToLowerInvariant() ?? string.Empty;
         filial.Responsavel = req.Responsavel?.Trim() ?? string.Empty;
-        filial.AgenteId = req.AgenteId;
         filial.Ativa = true;
 
-        if (string.IsNullOrWhiteSpace(filial.Token))
-        {
-            filial.Token = $"FLK-{Guid.NewGuid():N}"[..24].ToUpperInvariant();
-            filial.TokenGeradoEm = DateTime.UtcNow;
-            filial.TokenRevogado = false;
-        }
-
         await db.SaveChangesAsync();
 
-        var carregada = await db.Filiais.IgnoreQueryFilters().Include(f => f.Agente).FirstAsync(f => f.Id == filial.Id);
+        var carregada = await db.Filiais.IgnoreQueryFilters().FirstAsync(f => f.Id == filial.Id);
         return (ToFilialDto(carregada), null);
-    }
-
-    public async Task<(string? NovoToken, string? Erro)> RenovarTokenAsync(Guid tenantId, Guid filialId)
-    {
-        var filial = await db.Filiais.FirstOrDefaultAsync(f => f.TenantId == tenantId && f.Id == filialId && f.Ativa);
-        if (filial == null) return (null, "Filial não encontrada.");
-
-        filial.Token = $"FLK-{Guid.NewGuid():N}"[..24].ToUpperInvariant();
-        filial.TokenGeradoEm = DateTime.UtcNow;
-        filial.TokenRevogado = false;
-        await db.SaveChangesAsync();
-        return (filial.Token, null);
-    }
-
-    public async Task<bool> RevogarTokenAsync(Guid tenantId, Guid filialId)
-    {
-        var filial = await db.Filiais.FirstOrDefaultAsync(f => f.TenantId == tenantId && f.Id == filialId);
-        if (filial == null) return false;
-
-        filial.TokenRevogado = true;
-        await db.SaveChangesAsync();
-        return true;
     }
 
     public async Task<bool> DesativarFilialAsync(Guid tenantId, Guid filialId)
@@ -185,7 +153,7 @@ public class FilialService(NexoDbContext db, IAssinaturaService assinaturaServic
 
     public async Task<RelatorioConsolidadoFiliaisDto> ObterRelatorioConsolidadoAsync(Guid tenantId)
     {
-        var filiais = await db.Filiais.Include(f => f.Agente)
+        var filiais = await db.Filiais
             .Where(f => f.TenantId == tenantId && f.Ativa)
             .ToListAsync();
 
@@ -200,10 +168,6 @@ public class FilialService(NexoDbContext db, IAssinaturaService assinaturaServic
             var totalItens = estoquesDaFilial.Count;
             var somaQtd = estoquesDaFilial.Sum(e => e.EstoqueAtual);
             var valorTotal = estoquesDaFilial.Sum(e => e.EstoqueAtual * (e.Produto?.CustoAtual ?? 0));
-            var statusSync = f.Agente != null && f.Agente.UltimoHeartbeat.HasValue && (DateTime.UtcNow - f.Agente.UltimoHeartbeat.Value).TotalMinutes < 10
-                ? "Sincronizado"
-                : "Aguardando";
-
             resumos.Add(new FilialResumoDto(
                 FilialId: f.Id,
                 Nome: f.Nome,
@@ -212,8 +176,7 @@ public class FilialService(NexoDbContext db, IAssinaturaService assinaturaServic
                 Uf: f.Uf,
                 TotalItensEstoque: totalItens,
                 EstoqueFisicoTotal: somaQtd,
-                ValorEstoqueEstimado: valorTotal,
-                StatusSincronizacao: statusSync
+                ValorEstoqueEstimado: valorTotal
             ));
         }
 
@@ -360,11 +323,7 @@ public class FilialService(NexoDbContext db, IAssinaturaService assinaturaServic
         f.Telefone,
         f.Email,
         f.Responsavel,
-        f.Ativa,
-        f.AgenteId,
-        f.Agente?.Nome,
-        string.IsNullOrWhiteSpace(f.Token) ? f.Id.ToString() : f.Token,
-        f.TokenRevogado
+        f.Ativa
     );
 
     private static SolicitacaoTransferenciaDto ToTransferenciaDto(SolicitacaoTransferencia t, string nomeOrigem, string nomeDestino) => new(

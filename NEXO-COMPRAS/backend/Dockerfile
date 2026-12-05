@@ -24,7 +24,13 @@ ENV DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=false
 ENV LC_ALL=pt_BR.UTF-8
 ENV LANG=pt_BR.UTF-8
 
-# Cria diretório para uploads/storage e ajusta permissões
+# Diretório de armazenamento persistente (volume Railway / S3 compatível).
+# STORAGE_ROOT pode ser sobrescrito via variável de ambiente no Railway.
+# Não depende do filesystem efêmero do container: o volume é montado em /app/storage.
+ENV STORAGE_ROOT=/app/storage
+ENV Storage__Path=/app/storage
+
+# Cria diretório de armazenamento e ajusta permissões
 RUN mkdir -p /app/storage && chown -R app:app /app
 
 # Copia os binários compilados do estágio de build
@@ -37,7 +43,7 @@ USER app
 ENV ASPNETCORE_URLS=http://+:5000
 EXPOSE 5000
 
-# Health check funcional
+# Health check formal (/health no backend)
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
   CMD curl --fail http://localhost:${PORT:-5000}/health || exit 1
 

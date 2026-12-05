@@ -19,13 +19,15 @@ public class ServicosController : ControllerBase
     private readonly ITenantContext _tenant;
     private readonly IAuditService _audit;
     private readonly IConfiguration _config;
+    private readonly IAssinaturaService _assinaturaService;
 
-    public ServicosController(NexoDbContext db, ITenantContext tenant, IAuditService audit, IConfiguration config)
+    public ServicosController(NexoDbContext db, ITenantContext tenant, IAuditService audit, IConfiguration config, IAssinaturaService assinaturaService)
     {
         _db = db;
         _tenant = tenant;
         _audit = audit;
         _config = config;
+        _assinaturaService = assinaturaService;
     }
 
     private string PublicPortalBaseUrl()
@@ -719,6 +721,8 @@ public class ServicosController : ControllerBase
             .FirstOrDefaultAsync(x => x.Id == id);
 
         if (c == null) return NotFound(new { erro = "Cotação de serviço não encontrada." });
+        var (allowed, limitMessage) = await _assinaturaService.ValidarLimiteAsync(c.TenantId, "OrdemServico");
+        if (!allowed) return BadRequest(new { erro = limitMessage });
 
         var fs = c.Fornecedores.FirstOrDefault(f => f.Id == r.FornecedorServicoId || f.FornecedorId == r.FornecedorId);
         if (fs == null || fs.Proposta == null)

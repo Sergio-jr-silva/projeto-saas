@@ -12,7 +12,12 @@ namespace Nexo.Api.Controllers;
 [ApiController]
 [Route("api/[controller]")]
 [Authorize(Roles = "TenantAdmin,Buyer,Viewer,PlatformAdmin")]
-public class ProdutosController(NexoDbContext db, ITenantConfigService cfgService, IAuditService audit, ITenantContext tenant) : ControllerBase
+public class ProdutosController(
+    NexoDbContext db,
+    ITenantConfigService cfgService,
+    IAuditService audit,
+    ITenantContext tenant,
+    IAssinaturaService assinaturaService) : ControllerBase
 {
     private static ProdutoDto ToDto(Produto p, ConfiguracaoTenant cfg)
     {
@@ -140,6 +145,8 @@ public class ProdutosController(NexoDbContext db, ITenantConfigService cfgServic
     public async Task<IActionResult> Create([FromBody] CreateProdutoRequest r)
     {
         if (tenant.CurrentTenantId is not Guid tenantId) return Forbid();
+        var (allowed, limitMessage) = await assinaturaService.ValidarLimiteAsync(tenantId, "Produto");
+        if (!allowed) return BadRequest(new { erro = limitMessage });
         if (string.IsNullOrWhiteSpace(r.Descricao)) return BadRequest(new { erro = "Descrição do produto é obrigatória." });
         if (r.PrecoVenda < 0 || r.PrecoAnterior < 0 || r.CustoAtual < 0 || r.EstoqueMinimo < 0 || r.EstoqueCritico < 0)
             return BadRequest(new { erro = "Valores não podem ser negativos." });
