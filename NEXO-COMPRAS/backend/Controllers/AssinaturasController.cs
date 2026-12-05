@@ -58,7 +58,31 @@ public class AssinaturasController(IAssinaturaService assinaturaService, NexoDbC
     [AllowAnonymous]
     public async Task<IActionResult> ListarPlanos()
     {
-        var planos = await db.Planos.Where(p => p.Ativo).OrderBy(p => p.Mensalidade).ToListAsync();
+        var planos = await db.Planos
+            .Where(p => p.Ativo && p.VisivelLandingPage)
+            .OrderBy(p => p.Mensalidade)
+            .Select(p => new
+            {
+                p.Id,
+                p.Slug,
+                p.Nome,
+                p.Descricao,
+                p.Mensalidade,
+                p.PrecoAnual,
+                p.DiasTeste,
+                diasTesteGratis = 7,
+                p.MaxProdutos,
+                p.MaxFornecedores,
+                produtosIlimitados = p.MaxProdutos == 0,
+                fornecedoresIlimitados = p.MaxFornecedores == 0,
+                p.Destaque,
+                p.VisivelLandingPage,
+                p.PermiteOrdensServico,
+                p.PermiteRelatoriosAvancados,
+                p.PermiteAssistenteVirtual,
+                p.Ativo
+            })
+            .ToListAsync();
         return Ok(planos);
     }
 
@@ -80,12 +104,12 @@ public class AssinaturasController(IAssinaturaService assinaturaService, NexoDbC
     }
 
     [HttpPost("reativar")]
+    [Authorize(Roles = "TenantAdmin")]
     public async Task<IActionResult> Reativar()
     {
         if (!TryGetTenantId(out var tenantId)) return Unauthorized();
-        var sucesso = await assinaturaService.ReativarAssinaturaAsync(tenantId);
-        if (!sucesso) return BadRequest(new { erro = "Não foi possível reativar a assinatura." });
-        return Ok(new { ok = true, mensagem = "Assinatura reativada com sucesso." });
+        var fatura = await assinaturaService.ReativarAssinaturaAsync(tenantId);
+        return Ok(fatura);
     }
 
     [HttpGet("faturas")]

@@ -17,7 +17,10 @@ public enum EmailTemplate
     AberturaChamado,
     AtualizacaoChamado,
     RespostaSuporte,
-    EncerramentoChamado
+    EncerramentoChamado,
+    AvisoFimTeste,
+    PeriodoTesteTerminado,
+    AssinaturaRenovada
 }
 
 public sealed record EmailSendResult(bool Configurado, bool Enviado, string? Motivo = null);
@@ -36,10 +39,10 @@ public sealed class SmtpEmailService(ILogger<SmtpEmailService> logger) : IEmailS
     private static readonly IReadOnlyDictionary<EmailTemplate, (string Subject, string Title, string Body)> Templates =
         new Dictionary<EmailTemplate, (string, string, string)>
         {
-            [EmailTemplate.BoasVindas] = ("Bem-vindo ao Nexo Compras", "Boas-vindas", "Sua empresa já pode começar a organizar compras e cotações."),
+            [EmailTemplate.BoasVindas] = ("Bem-vindo ao Nexo Compras!", "Boas-vindas", "Sua empresa já pode começar a organizar compras e cotações. Seu teste grátis de 7 dias foi ativado."),
             [EmailTemplate.ConfirmacaoCadastro] = ("Cadastro recebido", "Cadastro recebido", "Recebemos seu cadastro e os próximos passos estão abaixo."),
             [EmailTemplate.RecuperacaoSenha] = ("Recuperação de acesso", "Recuperação de acesso", "Use o link seguro abaixo para redefinir sua senha."),
-            [EmailTemplate.ConfirmacaoPagamento] = ("Pagamento confirmado", "Pagamento confirmado", "Confirmamos o recebimento do pagamento."),
+            [EmailTemplate.ConfirmacaoPagamento] = ("Pagamento confirmado — Nexo Compras.", "Pagamento confirmado", "Confirmamos o recebimento do pagamento e liberamos seu acesso."),
             [EmailTemplate.PagamentoPendente] = ("Pagamento pendente", "Pagamento pendente", "A cobrança está aguardando confirmação."),
             [EmailTemplate.AssinaturaAtivada] = ("Assinatura ativada", "Assinatura ativada", "O plano contratado está disponível para sua empresa."),
             [EmailTemplate.AvisoVencimento] = ("Aviso de vencimento", "Aviso de vencimento", "Há uma cobrança próxima do vencimento."),
@@ -48,7 +51,10 @@ public sealed class SmtpEmailService(ILogger<SmtpEmailService> logger) : IEmailS
             [EmailTemplate.AberturaChamado] = ("Solicitação de suporte recebida", "Chamado aberto", "Registramos sua solicitação de suporte."),
             [EmailTemplate.AtualizacaoChamado] = ("Atualização da solicitação", "Chamado atualizado", "O status da sua solicitação foi atualizado."),
             [EmailTemplate.RespostaSuporte] = ("Resposta do suporte", "Resposta do suporte", "Há uma nova resposta para sua solicitação."),
-            [EmailTemplate.EncerramentoChamado] = ("Solicitação encerrada", "Chamado encerrado", "Sua solicitação de suporte foi encerrada.")
+            [EmailTemplate.EncerramentoChamado] = ("Solicitação encerrada", "Chamado encerrado", "Sua solicitação de suporte foi encerrada."),
+            [EmailTemplate.AvisoFimTeste] = ("Seu teste grátis do Nexo Compras está chegando ao fim.", "Teste grátis quase terminando", "Restam poucos dias do seu período gratuito. Escolha um plano e renove seu acesso."),
+            [EmailTemplate.PeriodoTesteTerminado] = ("Seu período gratuito terminou.", "Período gratuito encerrado", "Os dados da sua empresa foram preservados. Renove o plano para voltar a utilizar o sistema."),
+            [EmailTemplate.AssinaturaRenovada] = ("Sua assinatura do Nexo Compras foi renovada.", "Assinatura renovada", "A assinatura foi renovada e seu acesso foi liberado.")
         };
 
     public async Task<EmailSendResult> SendTemplateAsync(

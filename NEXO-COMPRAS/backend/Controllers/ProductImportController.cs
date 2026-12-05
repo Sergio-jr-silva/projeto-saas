@@ -178,7 +178,22 @@ public sealed class ProductImportController(
         if (newRows > 0)
         {
             var (allowed, message) = await assinaturaService.ValidarLimiteAsync(tenantId, "Produto", newRows);
-            if (!allowed) return BadRequest(new { erro = message });
+            if (!allowed)
+            {
+                var plano = await db.Tenants.Include(t => t.Plano).Where(t => t.Id == tenantId)
+                    .Select(t => t.Plano).FirstOrDefaultAsync();
+                var atual = await db.Produtos.CountAsync(p => p.TenantId == tenantId && p.Ativo);
+                var limite = plano?.MaxProdutos ?? 0;
+                return StatusCode(StatusCodes.Status403Forbidden, new
+                {
+                    codigo = "PLAN_LIMIT_REACHED",
+                    recurso = "produtos",
+                    limite,
+                    atual,
+                    mensagem = message,
+                    upgradeDisponivel = true
+                });
+            }
         }
 
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);

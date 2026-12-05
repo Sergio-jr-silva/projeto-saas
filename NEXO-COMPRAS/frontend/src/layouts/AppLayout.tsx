@@ -34,6 +34,7 @@ export const AppLayout: React.FC = () => {
   const location = useLocation();
   const { slug } = useParams<{ slug?: string }>();
   const [mobileMenuOpen, setMobileMenuOpen] = React.useState(false);
+  const [trialInfo, setTrialInfo] = React.useState<{ status?: string; diasRestantes?: number; diasRestantesTeste?: number } | null>(null);
 
   // Fecha menu mobile ao trocar de rota
   React.useEffect(() => {
@@ -42,6 +43,11 @@ export const AppLayout: React.FC = () => {
 
   const isPlatformAdmin = user?.perfil === 'PlatformAdmin' || user?.perfil === 'AdministradorGeral';
   const activeSlug = !isPlatformAdmin ? (slug || tenant?.slug) : undefined;
+
+  React.useEffect(() => {
+    if (isPlatformAdmin) return;
+    api.get<any>('/assinaturas/minha').then((a) => setTrialInfo(a)).catch(() => setTrialInfo(null));
+  }, [location.pathname, isPlatformAdmin]);
 
   const resolveNavPath = (to: string) => {
     if (isPlatformAdmin || to.startsWith('/admin')) return to;
@@ -338,8 +344,21 @@ export const AppLayout: React.FC = () => {
           </div>
         </header>
 
-        {/* CONTEÚDO DA PÁGINA */}
+                {/* CONTEÚDO DA PÁGINA */}
         <main className="main-content-area" style={{ flex: 1, padding: '24px 28px', maxWidth: '1400px', width: '100%', margin: '0 auto' }}>
+          {!isPlatformAdmin && (trialInfo?.status === 'trialing' || trialInfo?.status === 'Teste') && (() => {
+            const dias = Number(trialInfo?.diasRestantes ?? trialInfo?.diasRestantesTeste ?? 0);
+            const alerta = dias <= 3;
+            return (
+              <div style={{ marginBottom: 16, padding: '10px 14px', borderRadius: 10, border: `1px solid ${alerta ? '#fcd34d' : '#bfdbfe'}`, background: alerta ? '#fffbeb' : '#eff6ff', color: alerta ? '#92400e' : '#1e40af', display: 'flex', justifyContent: 'space-between', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
+                <div style={{ fontSize: 13, fontWeight: 600 }}>
+                  Você está utilizando o período gratuito do Nexo Compras. <strong>{dias} {dias === 1 ? 'dia restante' : 'dias restantes'}</strong>.
+                  {alerta ? ' Seu período gratuito está próximo do fim.' : ''}
+                </div>
+                <a href={activeSlug ? `/${activeSlug}/renovar` : '/app/renovar'} style={{ fontSize: 12, fontWeight: 800, color: alerta ? '#92400e' : '#1d4ed8', textDecoration: 'underline' }}>Contratar agora</a>
+              </div>
+            );
+          })()}
           <ErrorBoundary>
             <Outlet />
           </ErrorBoundary>

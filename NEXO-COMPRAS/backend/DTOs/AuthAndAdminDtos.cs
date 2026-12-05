@@ -3,13 +3,17 @@ using System.Text.Json;
 namespace Nexo.Api.DTOs;
 
 public record LoginRequest(string Email, string Senha, string? Slug = null);
-public record LoginResponse(string Token, UserDto Usuario, TenantSummaryDto? Tenant, string? RefreshToken = null, int ExpiresInSeconds = 0);
+public record LoginResponse(string Token, UserDto Usuario, TenantSummaryDto? Tenant, string? RefreshToken = null, int ExpiresInSeconds = 0,
+    TrialInfoDto? Trial = null);
+public record TrialInfoDto(string Status, Guid PlanoId, string PlanoNome, DateTime TrialStartedAt, DateTime TrialEndsAt,
+    int DiasRestantes, bool AvisoFimTeste);
 public record RefreshRequest(string? RefreshToken);
 public record UserDto(Guid Id, string Nome, string Email, string Perfil, Guid? TenantId);
 public record TenantSummaryDto(Guid Id, string RazaoSocial, string NomeFantasia, string Cnpj, string Status, string? PlanoNome, string? LogoUrl = null, string? Slug = null, decimal MensalidadeFinal = 50m, string? ModuloContratado = "Basico", string? SituacaoFinanceira = "Regular");
 
 public record RegisterTenantRequest(string RazaoSocial, string NomeFantasia, string Cnpj, string Email, string Telefone,
-    string AdminNome, string AdminEmail, string AdminSenha, Guid? PlanoId, string? Uf = null, string? Slug = null);
+    string AdminNome, string AdminEmail, string AdminSenha, Guid? PlanoId, string? Uf = null, string? Slug = null,
+    string? PlanoSlug = null, string? ConfirmacaoSenha = null);
 public record RegisterTenantPaymentResponse(
     Guid CadastroId,
     string Status,

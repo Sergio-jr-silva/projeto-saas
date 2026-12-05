@@ -254,6 +254,7 @@ app.UseRateLimiter();
 
 app.UseAuthentication();
 app.UseMiddleware<TenantContextMiddleware>();
+app.UseMiddleware<SubscriptionAccessMiddleware>();
 app.UseAuthorization();
 
 // Endpoints de Verificação de Saúde (Health Check)

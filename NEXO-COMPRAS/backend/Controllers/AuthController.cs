@@ -19,9 +19,7 @@ public class AuthController(
     ITenantContext tenant,
     IAuditService audit,
     ISessionService sessionService,
-    IPaymentGateway paymentGateway,
-    IEmailService emailService,
-    ILogger<AuthController> logger) : ControllerBase
+    IEmailService emailService) : ControllerBase
 {
     private static TenantSummaryDto? ToDto(Tenant? t) => t == null
         ? null
@@ -126,6 +124,8 @@ public class AuthController(
             return BadRequest(new { erro = "Razão social, CNPJ, e-mails, nome do administrador e senha são obrigatórios." });
         if (!Secrets.PasswordIsStrong(r.AdminSenha))
             return BadRequest(new { erro = "A senha deve ter ao menos 8 caracteres, com letras e números." });
+        if (!string.IsNullOrWhiteSpace(r.ConfirmacaoSenha) && r.AdminSenha != r.ConfirmacaoSenha)
+            return BadRequest(new { erro = "A confirmação da senha não corresponde à senha informada." });
         if (!IsValidEmail(r.AdminEmail) || !IsValidEmail(r.Email))
             return BadRequest(new { erro = "Os e-mails informados são inválidos." });
 
@@ -136,15 +136,21 @@ public class AuthController(
         using var _ = tenant.SystemScope();
         if (await db.Tenants.AnyAsync(t => t.Cnpj == cnpj))
             return Conflict(new { erro = "Já existe uma empresa cadastrada com este CNPJ." });
+        if (await db.CadastrosPendentes.IgnoreQueryFilters().AnyAsync(x => x.Cnpj == cnpj))
+            return Conflict(new { erro = "Já existe um cadastro vinculado a este CNPJ." });
 
         var email = r.AdminEmail.Trim().ToLowerInvariant();
         var companyEmail = r.Email.Trim().ToLowerInvariant();
         if (await db.Usuarios.AnyAsync(u => u.Email.ToLower() == email))
             return Conflict(new { erro = "Este e-mail de administrador já está cadastrado na plataforma." });
+        if (await db.Tenants.AnyAsync(t => t.Email.ToLower() == companyEmail))
+            return Conflict(new { erro = "Este e-mail empresarial já está cadastrado na plataforma." });
 
         var plano = r.PlanoId.HasValue
             ? await db.Planos.FirstOrDefaultAsync(p => p.Id == r.PlanoId && p.Ativo)
-            : await db.Planos.Where(p => p.Ativo).OrderBy(p => p.Mensalidade).FirstOrDefaultAsync();
+            : !string.IsNullOrWhiteSpace(r.PlanoSlug)
+                ? await db.Planos.FirstOrDefaultAsync(p => p.Ativo && p.Slug.ToLower() == r.PlanoSlug.Trim().ToLower())
+                : await db.Planos.Where(p => p.Ativo).OrderBy(p => p.Mensalidade).FirstOrDefaultAsync();
         if (plano == null || plano.Mensalidade <= 0m)
             return BadRequest(new { erro = "O plano selecionado não está disponível ou não possui preço válido." });
 
@@ -172,76 +178,72 @@ public class AuthController(
             }
         }
 
-        var cadastro = await db.CadastrosPendentes.FirstOrDefaultAsync(x => x.Cnpj == cnpj);
-        if (cadastro != null
-            && !string.Equals(cadastro.AdminEmail, email, StringComparison.OrdinalIgnoreCase))
-            return Conflict(new { erro = "Já existe um cadastro pendente para este CNPJ." });
-        if (cadastro?.TenantProvisionadoId.HasValue == true)
-            return Conflict(new { erro = "Esta empresa já foi ativada. Faça login para continuar." });
-        if (cadastro != null && !string.IsNullOrWhiteSpace(cadastro.GatewayPaymentId) && cadastro.ExpiraEm > DateTime.UtcNow)
-            return Ok(ToRegisterPaymentResponse(cadastro));
+        var now = DateTime.UtcNow;
+        var trialEnds = now.AddDays(7);
+        var novoTenant = new Tenant
+        {
+            Slug = slugFinal,
+            RazaoSocial = r.RazaoSocial.Trim(),
+            NomeFantasia = string.IsNullOrWhiteSpace(r.NomeFantasia) ? r.RazaoSocial.Trim() : r.NomeFantasia.Trim(),
+            Cnpj = cnpj,
+            Email = companyEmail,
+            Telefone = r.Telefone?.Trim() ?? string.Empty,
+            Uf = (r.Uf ?? string.Empty).Trim().ToUpperInvariant(),
+            Status = "Ativo",
+            PlanoId = plano.Id,
+            SituacaoFinanceira = "Trial",
+            DataInicioCobranca = now,
+            ProximoVencimento = trialEnds
+        };
+        db.Tenants.Add(novoTenant);
 
-        cadastro ??= new CadastroPendente();
-        cadastro.RazaoSocial = r.RazaoSocial.Trim();
-        cadastro.NomeFantasia = string.IsNullOrWhiteSpace(r.NomeFantasia) ? r.RazaoSocial.Trim() : r.NomeFantasia.Trim();
-        cadastro.Cnpj = cnpj;
-        cadastro.Email = companyEmail;
-        cadastro.Telefone = r.Telefone?.Trim() ?? string.Empty;
-        cadastro.AdminNome = r.AdminNome.Trim();
-        cadastro.AdminEmail = email;
-        cadastro.AdminSenhaHash = Secrets.HashPassword(r.AdminSenha);
-        cadastro.PlanoId = plano.Id;
-        cadastro.Uf = (r.Uf ?? string.Empty).Trim().ToUpperInvariant();
-        cadastro.Slug = slugFinal;
-        cadastro.Valor = plano.Mensalidade;
-        cadastro.Status = "Pendente";
-        cadastro.GatewayPaymentId = string.Empty;
-        cadastro.GatewayCustomerId = string.Empty;
-        cadastro.PixQrCode = string.Empty;
-        cadastro.PixCopiaECola = string.Empty;
-        cadastro.UrlPagamento = string.Empty;
-        cadastro.ExpiraEm = DateTime.UtcNow.AddDays(1);
-        cadastro.Erro = string.Empty;
-        if (db.Entry(cadastro).State == EntityState.Detached)
-            db.CadastrosPendentes.Add(cadastro);
+        var novoUsuario = new Usuario
+        {
+            Tenant = novoTenant,
+            Nome = r.AdminNome.Trim(),
+            Email = email,
+            SenhaHash = Secrets.HashPassword(r.AdminSenha),
+            Perfil = "TenantAdmin",
+            Ativo = true
+        };
+        db.Usuarios.Add(novoUsuario);
+        db.ConfiguracoesTenant.Add(new ConfiguracaoTenant { Tenant = novoTenant, Uf = novoTenant.Uf });
+
+        var assinatura = new Assinatura
+        {
+            Tenant = novoTenant,
+            Plano = plano,
+            Status = "trialing",
+            Ciclo = "Mensal",
+            DataInicio = now,
+            DataFim = trialEnds,
+            DataRenovacao = trialEnds,
+            TrialStartedAt = now,
+            TrialEndsAt = trialEnds,
+            Valor = plano.Mensalidade,
+            FormaPagamento = "Pix"
+        };
+        db.Assinaturas.Add(assinatura);
 
         await db.SaveChangesAsync();
-
-        try
-        {
-            var charge = await paymentGateway.CreatePixChargeAsync(new PixChargeRequest(
-                cadastro.NomeFantasia,
-                cadastro.Email,
-                cadastro.Cnpj,
-                cadastro.Telefone,
-                cadastro.Valor,
-                $"Assinatura Nexo Compras — {plano.Nome}",
-                $"cadastro:{cadastro.Id:D}",
-                DateTime.UtcNow.Date.AddDays(1)));
-            cadastro.GatewayPaymentId = charge.PaymentId;
-            cadastro.GatewayCustomerId = charge.CustomerId;
-            cadastro.PixQrCode = charge.EncodedQrCode;
-            cadastro.PixCopiaECola = charge.CopyAndPaste;
-            cadastro.UrlPagamento = charge.InvoiceUrl ?? string.Empty;
-            cadastro.ExpiraEm = charge.ExpiresAt ?? DateTime.UtcNow.AddDays(1);
-            await db.SaveChangesAsync();
-        }
-        catch (Exception ex) when (ex is InvalidOperationException or HttpRequestException or TaskCanceledException)
-        {
-            cadastro.Status = "FalhaGateway";
-            cadastro.Erro = "Não foi possível gerar a cobrança Pix.";
-            await db.SaveChangesAsync();
-            logger.LogError(ex, "Falha ao gerar cobrança de cadastro pendente {CadastroId}.", cadastro.Id);
-            return StatusCode(StatusCodes.Status503ServiceUnavailable,
-                new { erro = "Não foi possível gerar o Pix agora. Tente novamente mais tarde." });
-        }
-
-        audit.Add("CadastroPendenteCriado", "CadastroPendente", cadastro.Id.ToString(),
-            new { cadastro.Cnpj, cadastro.PlanoId }, null, null);
+        audit.Add("TrialCriado", "Assinatura", assinatura.Id.ToString(),
+            new { plano = plano.Slug, cnpj, trialEnds }, novoTenant.Id, novoUsuario.Id);
         await db.SaveChangesAsync();
-        await emailService.SendTemplateAsync(cadastro.AdminEmail, EmailTemplate.ConfirmacaoCadastro,
-            new Dictionary<string, string> { ["nome"] = cadastro.AdminNome, ["link"] = cadastro.UrlPagamento });
-        return Ok(ToRegisterPaymentResponse(cadastro));
+
+        await emailService.SendTemplateAsync(novoUsuario.Email, EmailTemplate.BoasVindas,
+            new Dictionary<string, string>
+            {
+                ["nome"] = novoUsuario.Nome,
+                ["mensagem"] = "Sua empresa foi criada e o teste grátis de 7 dias foi ativado."
+            });
+
+        var ip = HttpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+        var tokens = await sessionService.StartAsync(novoUsuario, novoTenant, ip);
+        var trial = new TrialInfoDto("trialing", plano.Id, plano.Nome, now, trialEnds, 7, false);
+        return Ok(new LoginResponse(tokens.AccessToken,
+            new UserDto(novoUsuario.Id, novoUsuario.Nome, novoUsuario.Email, novoUsuario.Perfil, novoTenant.Id),
+            ToDto(novoTenant), tokens.RefreshToken,
+            (int)(tokens.AccessExpiresAt - DateTime.UtcNow).TotalSeconds, trial));
     }
 
     private static RegisterTenantPaymentResponse ToRegisterPaymentResponse(CadastroPendente cadastro) =>

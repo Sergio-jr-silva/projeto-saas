@@ -40,7 +40,8 @@ export const RESERVED_ROUTES = new Set([
   'cotacoes', 'servicos', 'pedidos', 'relatorios', 'configuracoes',
   'usuarios', 'filiais', 'assinatura',
   'historico', 'comparacao', 'economia', 'economias', 'indicadores', 'analise-fornecedores',
-  'health', 'static', 'assets'
+  'health', 'static', 'assets',
+  'comece-agora', 'checkout', 'app', 'renovar', 'pagamentos'
 ]);
 
 export function getActiveCompanySlugFromUrl(): string | null {
@@ -102,10 +103,26 @@ class ApiService {
     const data = await response.json().catch(() => ({}));
 
     if (!response.ok) {
-      const err: any = new Error(data.erro || `Erro HTTP ${response.status}`);
+      const codigo = String(data?.codigo || '').toUpperCase();
+      let msg = data.erro || `Erro HTTP ${response.status}`;
+      if (codigo === 'PLAN_LIMIT_REACHED') {
+        msg = data.erro || 'Limite do plano atingido. Para continuar, faça upgrade do seu plano.';
+      }
+      const err: any = new Error(msg);
       err.status = response.status;
       err.codigo = data.codigo;
       err.data = data;
+
+      const assinaturaStatus = String(data?.assinaturaStatus || '').toUpperCase();
+      const isTrialBlocked = codigo === 'TRIAL_EXPIRED' || codigo === 'SUBSCRIPTION_BLOCKED' || assinaturaStatus === 'TRIAL_EXPIRED' || assinaturaStatus === 'SUSPENDED';
+      if ((response.status === 402 || response.status === 403) && isTrialBlocked) {
+        const slug = getActiveCompanySlugFromUrl();
+        const renovarPath = slug ? `/${slug}/renovar` : '/app/renovar';
+        if (!window.location.pathname.endsWith('/renovar')) {
+          window.location.href = renovarPath;
+        }
+      }
+
       throw err;
     }
 

@@ -13,7 +13,7 @@ namespace Nexo.Api.Controllers;
 [ApiController]
 [Route("api/[controller]")]
 [Authorize(Roles = "TenantAdmin,Buyer,Viewer,PlatformAdmin")]
-public class FornecedoresController(NexoDbContext db, IAuditService audit, ITenantContext tenant) : ControllerBase
+public class FornecedoresController(NexoDbContext db, IAuditService audit, ITenantContext tenant, IAssinaturaService assinaturaService) : ControllerBase
 {
     private static FornecedorDto ToDto(Fornecedor f) => new(f.Id, f.CodigoErp, f.RazaoSocial, f.NomeFantasia, f.Cnpj, f.InscricaoEstadual, f.Email, f.Telefone,
         f.Whatsapp, f.Contato, f.Endereco, f.Cidade, f.Uf, f.PrazoEntregaPadrao, f.CondicoesPagamento, f.Observacoes, f.Origem, f.Ativo);
@@ -72,9 +72,23 @@ public class FornecedoresController(NexoDbContext db, IAuditService audit, ITena
         var tenantId = tenant.CurrentTenantId.Value;
         var erro = Validate(r, true);
         if (erro != null) return BadRequest(new { erro });
-        var plano = (await db.Tenants.Include(t => t.Plano).FirstAsync(t => t.Id == tenantId)).Plano;
-        if (plano != null && await db.Fornecedores.CountAsync(f => f.TenantId == tenantId && f.Ativo) >= plano.MaxFornecedores)
-            return BadRequest(new { erro = $"Limite de {plano.MaxFornecedores} fornecedores do plano '{plano.Nome}' atingido." });
+        var (allowed, limitMessage) = await assinaturaService.ValidarLimiteAsync(tenantId, "Fornecedor");
+        if (!allowed)
+        {
+            var plano = await db.Tenants.Include(t => t.Plano).Where(t => t.Id == tenantId)
+                .Select(t => t.Plano).FirstOrDefaultAsync();
+            var atual = await db.Fornecedores.CountAsync(f => f.TenantId == tenantId && f.Ativo);
+            var limite = plano?.MaxFornecedores ?? 0;
+            return StatusCode(StatusCodes.Status403Forbidden, new
+            {
+                codigo = "PLAN_LIMIT_REACHED",
+                recurso = "fornecedores",
+                limite,
+                atual,
+                mensagem = limitMessage,
+                upgradeDisponivel = true
+            });
+        }
         var f = new Fornecedor
         {
             TenantId = tenantId,
