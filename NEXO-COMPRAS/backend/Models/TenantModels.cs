@@ -21,6 +21,7 @@ public class Tenant : BaseEntity
     public string RazaoSocial { get; set; } = string.Empty;
     public string NomeFantasia { get; set; } = string.Empty;
     public string Cnpj { get; set; } = string.Empty;
+    public string AsaasCustomerId { get; set; } = string.Empty;
     public string Email { get; set; } = string.Empty;
     public string Telefone { get; set; } = string.Empty;
     public string Status { get; set; } = "Ativo"; // Ativo, Bloqueado, Suspenso, Inativo, Pendente

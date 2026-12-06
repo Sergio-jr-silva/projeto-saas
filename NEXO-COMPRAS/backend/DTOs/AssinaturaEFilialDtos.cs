@@ -74,7 +74,10 @@ public record FaturaDto(
     string PixCopiaECola,
     string UrlBoleto,
     string ComprovanteUrl,
-    string? Aviso = null
+    string? Aviso = null,
+    string? PlanoNome = null,
+    string? EmpresaNome = null,
+    DateTime? DataExpiracaoPagamento = null
 );
 
 public record CancelarAssinaturaRequest(string Motivo);

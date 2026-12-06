@@ -72,6 +72,7 @@ builder.Services.AddScoped<IPrecificacaoService, PrecificacaoService>();
 builder.Services.AddScoped<IFilialService, FilialService>();
 builder.Services.AddSingleton<IFileStorage, LocalFileStorage>();
 builder.Services.AddSingleton<IEmailService, SmtpEmailService>();
+builder.Services.AddSingleton(AsaasConfiguration.From(builder.Configuration));
 builder.Services.AddHttpClient<AsaasPaymentGateway>();
 builder.Services.AddScoped<IPaymentGateway>(sp => sp.GetRequiredService<AsaasPaymentGateway>());
 builder.Services.AddSingleton<ISupportFileStorage, SupportFileStorage>();

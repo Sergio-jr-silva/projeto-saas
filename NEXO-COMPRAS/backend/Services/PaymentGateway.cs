@@ -1,9 +1,57 @@
+using System.Globalization;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Nexo.Api.Security;
 
 namespace Nexo.Api.Services;
+
+public sealed record AsaasConfiguration(
+    string? PaymentGateway,
+    string ApiKey,
+    string? BaseUrl,
+    string Environment,
+    string? WebhookToken)
+{
+    public static AsaasConfiguration From(IConfiguration configuration) => new(
+        configuration["PAYMENT_GATEWAY"],
+        configuration["ASAAS_API_KEY"] ?? string.Empty,
+        configuration["ASAAS_BASE_URL"],
+        configuration["ASAAS_ENVIRONMENT"] ?? "sandbox",
+        FirstNonEmpty(configuration["ASAAS_WEBHOOK_TOKEN"], configuration["PAYMENT_WEBHOOK_SECRET"]));
+
+    public Uri ResolveBaseAddress()
+    {
+        var rawBaseUrl = BaseUrl;
+        if (string.IsNullOrWhiteSpace(rawBaseUrl))
+        {
+            rawBaseUrl = Environment.Trim().ToLowerInvariant() switch
+            {
+                "sandbox" => "https://api-sandbox.asaas.com/v3/",
+                "production" => "https://api.asaas.com/v3/",
+                _ => throw new InvalidOperationException("ASAAS_ENVIRONMENT deve ser 'sandbox' ou 'production'.")
+            };
+        }
+        else
+        {
+            rawBaseUrl = rawBaseUrl.Trim().TrimEnd('/') + "/";
+            if (Uri.TryCreate(rawBaseUrl, UriKind.Absolute, out var configuredUri)
+                && configuredUri.AbsolutePath == "/")
+                rawBaseUrl = new Uri(configuredUri, "v3/").AbsoluteUri;
+        }
+
+        if (!Uri.TryCreate(rawBaseUrl, UriKind.Absolute, out var baseAddress)
+            || baseAddress.Scheme != Uri.UriSchemeHttps
+            || !baseAddress.AbsolutePath.TrimEnd('/').EndsWith("/v3", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("ASAAS_BASE_URL deve ser uma URL HTTPS válida terminada em /v3.");
+
+        return new Uri(baseAddress.AbsoluteUri.TrimEnd('/') + "/", UriKind.Absolute);
+    }
+
+    private static string? FirstNonEmpty(string? first, string? second) =>
+        !string.IsNullOrWhiteSpace(first) ? first : second;
+}
 
 public sealed record PixChargeRequest(
     string Name,
@@ -13,7 +61,8 @@ public sealed record PixChargeRequest(
     decimal Value,
     string Description,
     string ExternalReference,
-    DateTime DueDate);
+    DateTime DueDate,
+    string? CustomerId = null);
 
 public sealed record PixCharge(
     string Gateway,
@@ -50,50 +99,52 @@ public interface IPaymentGateway
     Task<GatewayPaymentSnapshot> GetPaymentAsync(string paymentId, CancellationToken cancellationToken = default);
 }
 
-public sealed class AsaasPaymentGateway(HttpClient httpClient, ILogger<AsaasPaymentGateway> logger) : IPaymentGateway
+public sealed class AsaasPaymentGateway(
+    HttpClient httpClient,
+    ILogger<AsaasPaymentGateway> logger,
+    AsaasConfiguration configuration) : IPaymentGateway
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
     public async Task<PixCharge> CreatePixChargeAsync(PixChargeRequest request, CancellationToken cancellationToken = default)
     {
         ConfigureClient();
-        if (request.Value <= 0m || string.IsNullOrWhiteSpace(request.Cnpj) || string.IsNullOrWhiteSpace(request.ExternalReference))
+        var cnpj = new string(request.Cnpj.Where(character => character is >= '0' and <= '9').ToArray());
+        if (request.Value <= 0m || cnpj.Length != 14 || !CnpjValidator.IsValid(cnpj)
+            || string.IsNullOrWhiteSpace(request.ExternalReference))
             throw new ArgumentException("Dados inválidos para criar uma cobrança Pix.");
 
-        var customerResponse = await httpClient.PostAsJsonAsync("customers", new
-        {
-            name = request.Name,
-            email = request.Email,
-            cpfCnpj = request.Cnpj,
-            mobilePhone = request.Phone,
-            externalReference = request.ExternalReference
-        }, JsonOptions, cancellationToken);
-        var customerBody = await ReadSuccessAsync(customerResponse, cancellationToken);
-        var customerId = GetString(customerBody.RootElement, "id");
-        if (string.IsNullOrWhiteSpace(customerId))
-            throw new InvalidOperationException("O provedor não retornou o identificador do cliente.");
+        var customerId = string.IsNullOrWhiteSpace(request.CustomerId)
+            ? await FindOrCreateCustomerAsync(request, cnpj, cancellationToken)
+            : request.CustomerId.Trim();
 
         var paymentResponse = await httpClient.PostAsJsonAsync("payments", new
         {
             customer = customerId,
             billingType = "PIX",
             value = decimal.Round(request.Value, 2),
-            dueDate = request.DueDate.ToString("yyyy-MM-dd"),
+            dueDate = request.DueDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
             description = request.Description,
             externalReference = request.ExternalReference
         }, JsonOptions, cancellationToken);
-        var paymentBody = await ReadSuccessAsync(paymentResponse, cancellationToken);
+        using var paymentBody = await ReadSuccessAsync(paymentResponse, cancellationToken);
         var paymentId = GetString(paymentBody.RootElement, "id");
         if (string.IsNullOrWhiteSpace(paymentId))
             throw new InvalidOperationException("O provedor não retornou o identificador da cobrança.");
 
         var pixResponse = await httpClient.GetAsync($"payments/{Uri.EscapeDataString(paymentId)}/pixQrCode", cancellationToken);
-        var pixBody = await ReadSuccessAsync(pixResponse, cancellationToken);
-        var qrCode = GetString(pixBody.RootElement, "encodedImage") ?? "";
-        var copyPaste = GetString(pixBody.RootElement, "payload") ?? "";
-        var expiresAt = DateTime.TryParse(GetString(pixBody.RootElement, "expirationDate"), out var expires)
-            ? DateTime.SpecifyKind(expires, DateTimeKind.Utc)
-            : (DateTime?)null;
+        using var pixBody = await ReadSuccessAsync(pixResponse, cancellationToken);
+        var qrCode = GetString(pixBody.RootElement, "encodedImage") ?? string.Empty;
+        if (!string.IsNullOrWhiteSpace(qrCode) && !qrCode.StartsWith("data:", StringComparison.OrdinalIgnoreCase))
+            qrCode = $"data:image/png;base64,{qrCode}";
+        var copyPaste = GetString(pixBody.RootElement, "payload") ?? string.Empty;
+        var expiresAt = DateTime.TryParse(
+            GetString(pixBody.RootElement, "expirationDate"),
+            CultureInfo.InvariantCulture,
+            DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal,
+            out var expires)
+                ? expires
+                : (DateTime?)null;
 
         return new PixCharge(
             "Asaas",
@@ -110,37 +161,73 @@ public sealed class AsaasPaymentGateway(HttpClient httpClient, ILogger<AsaasPaym
     {
         ConfigureClient();
         var response = await httpClient.GetAsync($"payments/{Uri.EscapeDataString(paymentId)}", cancellationToken);
-        var body = await ReadSuccessAsync(response, cancellationToken);
+        using var body = await ReadSuccessAsync(response, cancellationToken);
         var json = body.RootElement;
-        var id = GetString(json, "id") ?? "";
+        var id = GetString(json, "id") ?? string.Empty;
         if (!string.Equals(id, paymentId, StringComparison.Ordinal))
             throw new InvalidOperationException("O identificador de cobrança retornado pelo provedor não corresponde.");
         return new GatewayPaymentSnapshot(
             id,
-            GetString(json, "customer") ?? "",
-            GetString(json, "externalReference") ?? "",
-            GetString(json, "status") ?? "",
+            GetString(json, "customer") ?? string.Empty,
+            GetString(json, "externalReference") ?? string.Empty,
+            GetString(json, "status") ?? string.Empty,
             GetDecimal(json, "value"),
             GetNullableDecimal(json, "netValue"),
-            GetString(json, "billingType") ?? "",
-            DateTime.TryParse(GetString(json, "dueDate"), out var due) ? DateTime.SpecifyKind(due, DateTimeKind.Utc) : null);
+            GetString(json, "billingType") ?? string.Empty,
+            DateTime.TryParse(
+                GetString(json, "dueDate"),
+                CultureInfo.InvariantCulture,
+                DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal,
+                out var due) ? due : null);
+    }
+
+    private async Task<string> FindOrCreateCustomerAsync(
+        PixChargeRequest request,
+        string cnpj,
+        CancellationToken cancellationToken)
+    {
+        var lookup = await httpClient.GetAsync($"customers?cpfCnpj={Uri.EscapeDataString(cnpj)}", cancellationToken);
+        using var lookupBody = await ReadSuccessAsync(lookup, cancellationToken);
+        if (lookupBody.RootElement.TryGetProperty("data", out var customers)
+            && customers.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var customer in customers.EnumerateArray())
+            {
+                var existingCnpj = CnpjValidator.Clean(GetString(customer, "cpfCnpj"));
+                var existingId = GetString(customer, "id");
+                if (string.Equals(existingCnpj, cnpj, StringComparison.Ordinal) && !string.IsNullOrWhiteSpace(existingId))
+                    return existingId;
+            }
+        }
+
+        var customerResponse = await httpClient.PostAsJsonAsync("customers", new
+        {
+            name = request.Name,
+            email = request.Email,
+            cpfCnpj = cnpj,
+            mobilePhone = request.Phone,
+            externalReference = request.ExternalReference
+        }, JsonOptions, cancellationToken);
+        using var customerBody = await ReadSuccessAsync(customerResponse, cancellationToken);
+        var customerId = GetString(customerBody.RootElement, "id");
+        if (string.IsNullOrWhiteSpace(customerId))
+            throw new InvalidOperationException("O provedor não retornou o identificador do cliente.");
+        return customerId;
     }
 
     private void ConfigureClient()
     {
-        var provider = Environment.GetEnvironmentVariable("PAYMENT_GATEWAY");
+        var provider = configuration.PaymentGateway;
+        if (string.IsNullOrWhiteSpace(provider) && !string.IsNullOrWhiteSpace(configuration.ApiKey))
+            provider = "Asaas";
         if (!string.Equals(provider, "Asaas", StringComparison.OrdinalIgnoreCase))
-            throw new InvalidOperationException("PAYMENT_GATEWAY deve ser configurado como Asaas para habilitar cobranças.");
-        var apiKey = Environment.GetEnvironmentVariable("ASAAS_API_KEY");
-        if (string.IsNullOrWhiteSpace(apiKey))
+            throw new InvalidOperationException("O gateway de pagamento não está configurado para Asaas.");
+        if (string.IsNullOrWhiteSpace(configuration.ApiKey))
             throw new InvalidOperationException("ASAAS_API_KEY não está configurada.");
-        var rawBaseUrl = Environment.GetEnvironmentVariable("ASAAS_BASE_URL");
-        var baseUrl = string.IsNullOrWhiteSpace(rawBaseUrl) ? "https://api.asaas.com/v3/" : rawBaseUrl.TrimEnd('/') + "/";
-        if (!Uri.TryCreate(baseUrl, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps)
-            throw new InvalidOperationException("ASAAS_BASE_URL deve ser uma URL HTTPS válida.");
-        httpClient.BaseAddress = uri;
+
+        httpClient.BaseAddress = configuration.ResolveBaseAddress();
         httpClient.DefaultRequestHeaders.Remove("access_token");
-        httpClient.DefaultRequestHeaders.TryAddWithoutValidation("access_token", apiKey);
+        httpClient.DefaultRequestHeaders.TryAddWithoutValidation("access_token", configuration.ApiKey);
         httpClient.DefaultRequestHeaders.Accept.Clear();
         httpClient.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
     }
@@ -152,7 +239,9 @@ public sealed class AsaasPaymentGateway(HttpClient httpClient, ILogger<AsaasPaym
             logger.LogWarning("Gateway Pix retornou HTTP {StatusCode}.", (int)response.StatusCode);
             throw new InvalidOperationException($"Gateway Pix indisponível (HTTP {(int)response.StatusCode}).");
         }
-        return await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(cancellationToken), cancellationToken: cancellationToken);
+        return await JsonDocument.ParseAsync(
+            await response.Content.ReadAsStreamAsync(cancellationToken),
+            cancellationToken: cancellationToken);
     }
 
     private static string? GetString(JsonElement element, string property) =>

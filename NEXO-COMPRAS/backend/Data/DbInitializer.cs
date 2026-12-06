@@ -154,6 +154,8 @@ public static class DbInitializer
         // SaaS Aut?nomo (idempotente, sem destrui??o)
         var patchesSaas = new[]
         {
+            @"ALTER TABLE IF EXISTS ""Tenants"" ADD COLUMN IF NOT EXISTS ""AsaasCustomerId"" character varying(120) NOT NULL DEFAULT '';",
+            @"ALTER TABLE IF EXISTS ""tenants"" ADD COLUMN IF NOT EXISTS ""AsaasCustomerId"" character varying(120) NOT NULL DEFAULT '';",
             @"ALTER TABLE IF EXISTS ""Planos"" ADD COLUMN IF NOT EXISTS ""Slug"" character varying(30) NOT NULL DEFAULT '';",
             @"ALTER TABLE IF EXISTS ""Planos"" ADD COLUMN IF NOT EXISTS ""Descricao"" text NOT NULL DEFAULT '';",
             @"ALTER TABLE IF EXISTS ""Planos"" ADD COLUMN IF NOT EXISTS ""Destaque"" boolean NOT NULL DEFAULT FALSE;",
