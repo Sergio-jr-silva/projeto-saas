@@ -90,8 +90,15 @@ public class AssinaturasController(IAssinaturaService assinaturaService, NexoDbC
     public async Task<IActionResult> Checkout([FromBody] CheckoutAssinaturaRequest req)
     {
         if (!TryGetTenantId(out var tenantId)) return Unauthorized();
-        var fatura = await assinaturaService.RealizarCheckoutAsync(tenantId, req);
-        return Ok(fatura);
+        try
+        {
+            var fatura = await assinaturaService.RealizarCheckoutAsync(tenantId, req);
+            return Ok(fatura);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or ArgumentException)
+        {
+            return BadRequest(new { erro = ex.Message });
+        }
     }
 
     [HttpPost("cancelar")]
@@ -108,8 +115,15 @@ public class AssinaturasController(IAssinaturaService assinaturaService, NexoDbC
     public async Task<IActionResult> Reativar()
     {
         if (!TryGetTenantId(out var tenantId)) return Unauthorized();
-        var fatura = await assinaturaService.ReativarAssinaturaAsync(tenantId);
-        return Ok(fatura);
+        try
+        {
+            var fatura = await assinaturaService.ReativarAssinaturaAsync(tenantId);
+            return Ok(fatura);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or ArgumentException)
+        {
+            return BadRequest(new { erro = ex.Message });
+        }
     }
 
     [HttpGet("faturas")]
