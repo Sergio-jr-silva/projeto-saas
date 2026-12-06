@@ -59,8 +59,8 @@ export const PublicPageLayout: React.FC<PublicPageLayoutProps> = ({
             <Link to="/termos-de-uso" style={{ color: '#64748b', textDecoration: 'none' }}>Termos de Uso</Link>
             <Link to="/politica-de-privacidade" style={{ color: '#64748b', textDecoration: 'none' }}>Política de Privacidade</Link>
             <Link to="/contato" style={{ color: '#64748b', textDecoration: 'none' }}>Contato</Link>
-            <a href="mailto:suporte@nexoscompras.com.br" style={{ color: '#2563eb', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: 5, fontWeight: 600 }}>
-              <Mail size={14} /> suporte@nexoscompras.com.br
+            <a href="mailto:nexoscomprasoficial@gmail.com" style={{ color: '#2563eb', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: 5, fontWeight: 600 }}>
+              <Mail size={14} /> nexoscomprasoficial@gmail.com
             </a>
           </div>
         </div>

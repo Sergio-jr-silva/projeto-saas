@@ -17,7 +17,7 @@
   const year = document.querySelector('#year');
   if (year) year.textContent = String(new Date().getFullYear());
 
-  const supportEmail = cfg.SUPPORT_EMAIL || 'suporte@nexoscompras.com.br';
+  const supportEmail = cfg.SUPPORT_EMAIL || 'nexoscomprasoficial@gmail.com';
   document.querySelectorAll('[data-support-email]').forEach((el) => {
     el.textContent = supportEmail;
     if (el.tagName === 'A') el.setAttribute('href', `mailto:${supportEmail}`);

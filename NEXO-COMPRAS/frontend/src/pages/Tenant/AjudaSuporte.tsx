@@ -62,7 +62,7 @@ export const AjudaSuporte: React.FC = () => {
     <div>
       <div style={{ marginBottom: 24 }}>
         <h1 style={{ fontSize: 24, fontWeight: 800, color: 'var(--text-main)', display: 'flex', gap: 10, alignItems: 'center' }}><LifeBuoy size={26} color="var(--blue-primary)" /> Ajuda e Suporte</h1>
-        <p style={{ color: 'var(--text-muted)', fontSize: 14 }}>Suporte oficial exclusivamente por e-mail: <strong>suporte@nexoscompras.com.br</strong>. Abra um chamado e acompanhe pelo protocolo.</p>
+        <p style={{ color: 'var(--text-muted)', fontSize: 14 }}>Suporte oficial exclusivamente por e-mail: <strong>nexoscomprasoficial@gmail.com</strong>. Abra um chamado e acompanhe pelo protocolo.</p>
       </div>
       {erro && <div style={{ background: '#fef2f2', border: '1px solid #fecaca', color: '#991b1b', padding: 12, borderRadius: 8, marginBottom: 12 }}>{erro}</div>}
       {ok && <div style={{ background: '#f0fdf4', border: '1px solid #bbf7d0', color: '#166534', padding: 12, borderRadius: 8, marginBottom: 12 }}>{ok}</div>}

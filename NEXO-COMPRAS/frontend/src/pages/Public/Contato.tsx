@@ -19,10 +19,10 @@ export const Contato: React.FC = () => {
             O suporte do Nexo Compras é realizado exclusivamente por e-mail para garantir registro, rastreabilidade e segurança no atendimento.
           </p>
           <a
-            href="mailto:suporte@nexoscompras.com.br"
+            href="mailto:nexoscomprasoficial@gmail.com"
             style={{ display: 'inline-flex', alignItems: 'center', gap: 8, background: '#2563eb', color: '#fff', padding: '10px 16px', borderRadius: 8, fontWeight: 700, fontSize: 14, textDecoration: 'none' }}
           >
-            <Mail size={15} /> suporte@nexoscompras.com.br
+            <Mail size={15} /> nexoscomprasoficial@gmail.com
           </a>
         </div>
 

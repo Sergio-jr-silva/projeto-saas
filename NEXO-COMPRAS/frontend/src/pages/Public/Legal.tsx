@@ -15,7 +15,7 @@ export const Legal: React.FC = () => {
         <div style={{ fontSize: 14, color: '#334155', lineHeight: 1.7 }}>
           <div><strong>Marca / Plataforma:</strong> Nexo Compras</div>
           <div><strong>Domínio oficial:</strong> nexoscompras.com.br</div>
-          <div><strong>Canal oficial de contato:</strong> <a href="mailto:suporte@nexoscompras.com.br" style={{ color: '#2563eb', fontWeight: 600 }}>suporte@nexoscompras.com.br</a></div>
+          <div><strong>Canal oficial de contato:</strong> <a href="mailto:nexoscomprasoficial@gmail.com" style={{ color: '#2563eb', fontWeight: 600 }}>nexoscomprasoficial@gmail.com</a></div>
           <div style={{ color: '#64748b', marginTop: 6 }}>
             A razão social e o CNPJ definitivo serão publicados nesta seção após a conclusão da formalização societária.
           </div>

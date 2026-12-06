@@ -31,7 +31,7 @@ export const TermosDeUso: React.FC = () => {
 
       <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 12, padding: 16, marginTop: 18, fontSize: 14 }}>
         <div><strong>Identificação do serviço:</strong> Nexo Compras (nexoscompras.com.br)</div>
-        <div><strong>Canal oficial de atendimento:</strong> <a href="mailto:suporte@nexoscompras.com.br" style={{ color: '#2563eb', fontWeight: 600 }}>suporte@nexoscompras.com.br</a> (suporte exclusivamente por e-mail)</div>
+        <div><strong>Canal oficial de atendimento:</strong> <a href="mailto:nexoscomprasoficial@gmail.com" style={{ color: '#2563eb', fontWeight: 600 }}>nexoscomprasoficial@gmail.com</a> (suporte exclusivamente por e-mail)</div>
         <div style={{ color: '#64748b', marginTop: 4 }}>Nota: informações societárias completas serão atualizadas neste documento após a conclusão da formalização empresarial.</div>
       </div>
 
@@ -102,7 +102,7 @@ export const TermosDeUso: React.FC = () => {
       <h2 style={h2Style}>13. Atendimento e suporte</h2>
       <p>
         O atendimento e o suporte técnico são prestados exclusivamente por e-mail em{' '}
-        <a href="mailto:suporte@nexoscompras.com.br" style={{ color: '#2563eb', fontWeight: 600 }}>suporte@nexoscompras.com.br</a>. Consulte também nossa página de{' '}
+        <a href="mailto:nexoscomprasoficial@gmail.com" style={{ color: '#2563eb', fontWeight: 600 }}>nexoscomprasoficial@gmail.com</a>. Consulte também nossa página de{' '}
         <Link to="/contato" style={{ color: '#2563eb', fontWeight: 600 }}>Contato</Link>.
       </p>
 

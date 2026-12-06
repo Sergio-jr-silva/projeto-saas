@@ -309,7 +309,7 @@ export const LandingPage: React.FC = () => {
               </div>
             ))}
           </div>
-          <p style={{ marginTop: 18, fontSize: 13, color: '#64748b', textAlign: 'center' }}>Suporte oficial exclusivamente por e-mail: <a href="mailto:suporte@nexoscompras.com.br" style={{ color: '#2563eb', fontWeight: 700 }}>suporte@nexoscompras.com.br</a></p>
+          <p style={{ marginTop: 18, fontSize: 13, color: '#64748b', textAlign: 'center' }}>Suporte oficial exclusivamente por e-mail: <a href="mailto:nexoscomprasoficial@gmail.com" style={{ color: '#2563eb', fontWeight: 700 }}>nexoscomprasoficial@gmail.com</a></p>
         </div>
       </section>
 
@@ -347,7 +347,7 @@ export const LandingPage: React.FC = () => {
               <Link to="/contato" style={{ color: '#64748b', textDecoration: 'none' }}>Contato</Link>
               <Link to="/termos-de-uso" style={{ color: '#64748b', textDecoration: 'none' }}>Termos de Uso</Link>
               <Link to="/politica-de-privacidade" style={{ color: '#64748b', textDecoration: 'none' }}>Política de Privacidade</Link>
-              <a href="mailto:suporte@nexoscompras.com.br" style={{ color: '#64748b', textDecoration: 'none', display: 'flex', gap: 6, alignItems: 'center' }}><Mail size={14} /> suporte@nexoscompras.com.br</a>
+              <a href="mailto:nexoscomprasoficial@gmail.com" style={{ color: '#64748b', textDecoration: 'none', display: 'flex', gap: 6, alignItems: 'center' }}><Mail size={14} /> nexoscomprasoficial@gmail.com</a>
             </div>
           </div>
         </div>

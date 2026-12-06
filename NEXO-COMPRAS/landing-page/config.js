@@ -7,7 +7,7 @@
 window.NEXO_CONFIG = {
   API_URL: "",
   APP_URL: "",
-  SUPPORT_EMAIL: "suporte@nexoscompras.com.br",
+  SUPPORT_EMAIL: "nexoscomprasoficial@gmail.com",
   PLANS_FALLBACK: [
     {
       nome: "Essencial",

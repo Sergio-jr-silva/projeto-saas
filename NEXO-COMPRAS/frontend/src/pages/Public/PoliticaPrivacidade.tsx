@@ -31,7 +31,7 @@ export const PoliticaPrivacidade: React.FC = () => {
 
       <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 12, padding: 16, marginTop: 18, fontSize: 14 }}>
         <div><strong>Plataforma:</strong> Nexo Compras (nexoscompras.com.br)</div>
-        <div><strong>Canal de privacidade e suporte:</strong> <a href="mailto:suporte@nexoscompras.com.br" style={{ color: '#2563eb', fontWeight: 600 }}>suporte@nexoscompras.com.br</a></div>
+        <div><strong>Canal de privacidade e suporte:</strong> <a href="mailto:nexoscomprasoficial@gmail.com" style={{ color: '#2563eb', fontWeight: 600 }}>nexoscomprasoficial@gmail.com</a></div>
         <div style={{ color: '#64748b', marginTop: 4 }}>Este documento será revisado e complementado com os dados societários definitivos após a formalização jurídica da empresa.</div>
       </div>
 
@@ -88,7 +88,7 @@ export const PoliticaPrivacidade: React.FC = () => {
       <h2 style={h2Style}>12. Canal de contato para privacidade</h2>
       <p>
         Solicitações relacionadas à privacidade e proteção de dados devem ser enviadas para{' '}
-        <a href="mailto:suporte@nexoscompras.com.br" style={{ color: '#2563eb', fontWeight: 600 }}>suporte@nexoscompras.com.br</a>. Mais detalhes na página de{' '}
+        <a href="mailto:nexoscomprasoficial@gmail.com" style={{ color: '#2563eb', fontWeight: 600 }}>nexoscomprasoficial@gmail.com</a>. Mais detalhes na página de{' '}
         <Link to="/contato" style={{ color: '#2563eb', fontWeight: 600 }}>Contato</Link>.
       </p>
     </PublicPageLayout>
