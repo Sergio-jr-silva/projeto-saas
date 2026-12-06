@@ -4,7 +4,15 @@ import { api } from '../../services/api';
 import { useAuth } from '../../contexts/AuthContext';
 import { CnpjInput } from '../../components/CnpjInput';
 import { cleanCnpj, validarCnpj } from '../../utils/cnpj';
-import { Check, ArrowRight, ShieldCheck, CalendarDays } from 'lucide-react';
+import { Check, ArrowRight, ShieldCheck, CalendarDays, Eye, EyeOff, AlertCircle, CheckCircle2 } from 'lucide-react';
+import {
+  evaluatePassword,
+  formatPhoneBR,
+  isValidEmail,
+  isValidPhoneBR,
+  normalizeEmail,
+  normalizePhoneStorageBR,
+} from '../../utils/validation';
 
 const PLAN_STORAGE_KEY = 'nexo_selected_plan';
 
@@ -28,6 +36,9 @@ export const RegisterTenant: React.FC = () => {
   const [adminEmail, setAdminEmail] = useState('');
   const [adminSenha, setAdminSenha] = useState('');
   const [confirmarSenha, setConfirmarSenha] = useState('');
+  const [mostrarSenha, setMostrarSenha] = useState(false);
+  const [mostrarConfirmarSenha, setMostrarConfirmarSenha] = useState(false);
+  const [touched, setTouched] = useState<Record<string, boolean>>({});
   const [planos, setPlanos] = useState<Plano[]>([]);
   const [planoId, setPlanoId] = useState('');
   const [loading, setLoading] = useState(false);
@@ -52,15 +63,36 @@ export const RegisterTenant: React.FC = () => {
     });
   }, [params]);
 
+  const markTouched = (field: string) => setTouched(prev => ({ ...prev, [field]: true }));
+
+  const pwdEval = evaluatePassword(adminSenha);
+  const emailEmpresaInvalido = (touched.emailEmpresa || false) && !isValidEmail(emailEmpresa);
+  const adminEmailInvalido = (touched.adminEmail || false) && !isValidEmail(adminEmail);
+  const telefoneInvalido = (touched.telefone || false) && !isValidPhoneBR(telefone);
+  const senhaInvalida = (touched.adminSenha || false) && !pwdEval.isValid;
+  const senhasPreenchidas = adminSenha.length > 0 && confirmarSenha.length > 0;
+  const senhasIguais = senhasPreenchidas && adminSenha === confirmarSenha;
+  const senhasDiferentes = confirmarSenha.length > 0 && adminSenha !== confirmarSenha;
+
   const validarEtapa1 = () => {
+    setTouched({
+      razaoSocial: true,
+      cnpj: true,
+      emailEmpresa: true,
+      telefone: true,
+      adminNome: true,
+      adminEmail: true,
+      adminSenha: true,
+      confirmarSenha: true,
+    });
     if (!razaoSocial.trim()) return 'Informe a razão social.';
     if (!validarCnpj(cnpj)) return 'O CNPJ informado é inválido. Verifique os números e dígitos verificadores.';
-    if (!emailEmpresa.trim()) return 'Informe o e-mail empresarial.';
-    if (!telefone.trim()) return 'Informe o telefone.';
+    if (!isValidEmail(emailEmpresa)) return 'Informe um endereço de e-mail válido.';
+    if (!isValidPhoneBR(telefone)) return 'Informe um número de telefone válido com DDD.';
     if (!adminNome.trim()) return 'Informe o nome do responsável/administrador.';
-    if (!adminEmail.trim()) return 'Informe o e-mail do administrador.';
-    if (adminSenha.length < 8) return 'A senha deve ter pelo menos 8 caracteres.';
-    if (adminSenha !== confirmarSenha) return 'A confirmação de senha não confere.';
+    if (!isValidEmail(adminEmail)) return 'Informe um endereço de e-mail válido.';
+    if (!pwdEval.isValid) return pwdEval.error;
+    if (adminSenha !== confirmarSenha) return 'As senhas não coincidem.';
     return '';
   };
 
@@ -82,10 +114,10 @@ export const RegisterTenant: React.FC = () => {
         razaoSocial: razaoSocial.trim(),
         nomeFantasia: nomeFantasia.trim(),
         cnpj: cleanCnpj(cnpj),
-        email: emailEmpresa.trim(),
-        telefone: telefone.trim(),
+        email: normalizeEmail(emailEmpresa),
+        telefone: normalizePhoneStorageBR(telefone),
         adminNome: adminNome.trim(),
-        adminEmail: adminEmail.trim(),
+        adminEmail: normalizeEmail(adminEmail),
         adminSenha,
         confirmacaoSenha: confirmarSenha,
         planoId,
@@ -155,25 +187,158 @@ export const RegisterTenant: React.FC = () => {
           {erro && <div style={{ padding: '12px 16px', background: 'var(--red-light)', color: 'var(--red-text)', borderRadius: 8, marginBottom: 16 }}>{erro}</div>}
 
           {step === 1 && (
-            <form onSubmit={irParaPlanos}>
+            <form onSubmit={irParaPlanos} noValidate>
               <h2 style={{ fontSize: 16, fontWeight: 700, color: 'var(--blue-primary)', borderBottom: '1px solid var(--border-light)', paddingBottom: 8, marginBottom: 16 }}>1. Dados da empresa</h2>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%,240px), 1fr))', gap: 12 }}>
-                <div className="form-group"><label>Razão Social *</label><input required value={razaoSocial} onChange={e => setRazaoSocial(e.target.value)} /></div>
-                <div className="form-group"><label>Nome Fantasia</label><input value={nomeFantasia} onChange={e => setNomeFantasia(e.target.value)} /></div>
+                <div className="form-group">
+                  <label>Razão Social *</label>
+                  <input required value={razaoSocial} onChange={e => setRazaoSocial(e.target.value)} onBlur={() => markTouched('razaoSocial')} placeholder="Ex.: Empresa Modelo Ltda" />
+                </div>
+                <div className="form-group">
+                  <label>Nome Fantasia</label>
+                  <input value={nomeFantasia} onChange={e => setNomeFantasia(e.target.value)} placeholder="Como sua empresa é conhecida" />
+                </div>
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%,220px), 1fr))', gap: 12 }}>
                 <div className="form-group"><CnpjInput label="CNPJ *" required value={cnpj} onChange={setCnpj} /></div>
-                <div className="form-group"><label>E-mail empresarial *</label><input type="email" required value={emailEmpresa} onChange={e => setEmailEmpresa(e.target.value)} /></div>
-                <div className="form-group"><label>Telefone / WhatsApp *</label><input required value={telefone} onChange={e => setTelefone(e.target.value)} /></div>
+                <div className="form-group">
+                  <label>E-mail empresarial *</label>
+                  <input
+                    type="email"
+                    required
+                    value={emailEmpresa}
+                    onChange={e => setEmailEmpresa(e.target.value)}
+                    onBlur={() => { setEmailEmpresa(v => v.trim()); markTouched('emailEmpresa'); }}
+                    placeholder="compras@suaempresa.com.br"
+                    style={emailEmpresaInvalido ? { borderColor: '#dc2626' } : undefined}
+                  />
+                  {emailEmpresaInvalido && (
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 5, marginTop: 4, fontSize: 12, color: '#b91c1c', fontWeight: 600 }}>
+                      <AlertCircle size={13} /> Informe um endereço de e-mail válido.
+                    </div>
+                  )}
+                </div>
+                <div className="form-group">
+                  <label>Telefone / WhatsApp *</label>
+                  <input
+                    type="tel"
+                    inputMode="numeric"
+                    required
+                    value={telefone}
+                    onChange={e => setTelefone(formatPhoneBR(e.target.value))}
+                    onBlur={() => markTouched('telefone')}
+                    placeholder="(81) 99999-9999"
+                    style={telefoneInvalido ? { borderColor: '#dc2626' } : undefined}
+                  />
+                  {telefoneInvalido && (
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 5, marginTop: 4, fontSize: 12, color: '#b91c1c', fontWeight: 600 }}>
+                      <AlertCircle size={13} /> Informe um número de telefone válido com DDD.
+                    </div>
+                  )}
+                </div>
               </div>
               <h2 style={{ fontSize: 16, fontWeight: 700, color: 'var(--blue-primary)', borderBottom: '1px solid var(--border-light)', paddingBottom: 8, marginTop: 18, marginBottom: 16 }}>2. Administrador da conta</h2>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%,220px), 1fr))', gap: 12 }}>
-                <div className="form-group"><label>Nome do responsável *</label><input required value={adminNome} onChange={e => setAdminNome(e.target.value)} /></div>
-                <div className="form-group"><label>E-mail do administrador *</label><input type="email" required value={adminEmail} onChange={e => setAdminEmail(e.target.value)} /></div>
-                <div className="form-group"><label>Senha *</label><input type="password" required minLength={8} value={adminSenha} onChange={e => setAdminSenha(e.target.value)} /></div>
-                <div className="form-group"><label>Confirmar senha *</label><input type="password" required minLength={8} value={confirmarSenha} onChange={e => setConfirmarSenha(e.target.value)} /></div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%,240px), 1fr))', gap: 12 }}>
+                <div className="form-group">
+                  <label>Nome do responsável *</label>
+                  <input required value={adminNome} onChange={e => setAdminNome(e.target.value)} onBlur={() => markTouched('adminNome')} placeholder="Nome completo" />
+                </div>
+                <div className="form-group">
+                  <label>E-mail do administrador *</label>
+                  <input
+                    type="email"
+                    required
+                    value={adminEmail}
+                    onChange={e => setAdminEmail(e.target.value)}
+                    onBlur={() => { setAdminEmail(v => v.trim()); markTouched('adminEmail'); }}
+                    placeholder="admin@suaempresa.com.br"
+                    style={adminEmailInvalido ? { borderColor: '#dc2626' } : undefined}
+                  />
+                  {adminEmailInvalido && (
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 5, marginTop: 4, fontSize: 12, color: '#b91c1c', fontWeight: 600 }}>
+                      <AlertCircle size={13} /> Informe um endereço de e-mail válido.
+                    </div>
+                  )}
+                </div>
               </div>
-              <button type="submit" className="btn btn-primary" style={{ width: '100%', padding: 12, fontSize: 16, marginTop: 8 }}>Continuar para escolha do plano <ArrowRight size={18} /></button>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%,240px), 1fr))', gap: 12, marginTop: 4 }}>
+                <div className="form-group">
+                  <label>Senha *</label>
+                  <div style={{ position: 'relative' }}>
+                    <input
+                      type={mostrarSenha ? 'text' : 'password'}
+                      required
+                      minLength={8}
+                      value={adminSenha}
+                      onChange={e => setAdminSenha(e.target.value)}
+                      onBlur={() => markTouched('adminSenha')}
+                      placeholder="Mínimo 8 caracteres"
+                      style={{ paddingRight: 40, ...(senhaInvalida ? { borderColor: '#dc2626' } : {}) }}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setMostrarSenha(s => !s)}
+                      aria-label={mostrarSenha ? 'Ocultar senha' : 'Visualizar senha'}
+                      style={{ position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', cursor: 'pointer', color: '#64748b', display: 'flex', alignItems: 'center', padding: 2 }}
+                    >
+                      {mostrarSenha ? <EyeOff size={16} /> : <Eye size={16} />}
+                    </button>
+                  </div>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px 12px', marginTop: 6, fontSize: 12 }}>
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, color: pwdEval.minLength ? '#15803d' : '#64748b', fontWeight: pwdEval.minLength ? 600 : 400 }}>
+                      <CheckCircle2 size={12} /> Mínimo 8 caracteres
+                    </span>
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, color: pwdEval.hasLetter ? '#15803d' : '#64748b', fontWeight: pwdEval.hasLetter ? 600 : 400 }}>
+                      <CheckCircle2 size={12} /> 1 letra
+                    </span>
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, color: pwdEval.hasNumber ? '#15803d' : '#64748b', fontWeight: pwdEval.hasNumber ? 600 : 400 }}>
+                      <CheckCircle2 size={12} /> 1 número
+                    </span>
+                  </div>
+                  {senhaInvalida && (
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 5, marginTop: 4, fontSize: 12, color: '#b91c1c', fontWeight: 600 }}>
+                      <AlertCircle size={13} /> {pwdEval.error}
+                    </div>
+                  )}
+                </div>
+                <div className="form-group">
+                  <label>Confirmar senha *</label>
+                  <div style={{ position: 'relative' }}>
+                    <input
+                      type={mostrarConfirmarSenha ? 'text' : 'password'}
+                      required
+                      minLength={8}
+                      value={confirmarSenha}
+                      onChange={e => setConfirmarSenha(e.target.value)}
+                      onBlur={() => markTouched('confirmarSenha')}
+                      placeholder="Repita a senha"
+                      style={{
+                        paddingRight: 40,
+                        ...(senhasDiferentes ? { borderColor: '#dc2626' } : senhasIguais ? { borderColor: '#16a34a' } : {}),
+                      }}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setMostrarConfirmarSenha(s => !s)}
+                      aria-label={mostrarConfirmarSenha ? 'Ocultar confirmação de senha' : 'Visualizar confirmação de senha'}
+                      style={{ position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', cursor: 'pointer', color: '#64748b', display: 'flex', alignItems: 'center', padding: 2 }}
+                    >
+                      {mostrarConfirmarSenha ? <EyeOff size={16} /> : <Eye size={16} />}
+                    </button>
+                  </div>
+                  {senhasDiferentes && (
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 5, marginTop: 6, fontSize: 12, color: '#b91c1c', fontWeight: 600 }}>
+                      <AlertCircle size={13} /> As senhas não coincidem.
+                    </div>
+                  )}
+                  {senhasIguais && (
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 5, marginTop: 6, fontSize: 12, color: '#15803d', fontWeight: 600 }}>
+                      <CheckCircle2 size={13} /> As senhas coincidem.
+                    </div>
+                  )}
+                </div>
+              </div>
+              <button type="submit" className="btn btn-primary" style={{ width: '100%', padding: 12, fontSize: 16, marginTop: 12 }}>Continuar para escolha do plano <ArrowRight size={18} /></button>
             </form>
           )}
 

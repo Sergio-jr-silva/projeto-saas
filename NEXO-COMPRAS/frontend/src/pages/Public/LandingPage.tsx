@@ -79,7 +79,9 @@ export const LandingPage: React.FC = () => {
       <style>{`
         .lp-container{max-width:1180px;margin:0 auto;padding:0 20px;}
         .lp-hero{background:linear-gradient(180deg,#0b2a5b 0%,#123d7a 55%,#1a4f96 100%);color:#fff;position:relative;overflow:hidden;}
-        .lp-hero-wave{position:absolute;left:0;right:0;bottom:-1px;height:120px;background:radial-gradient(120% 120% at 20% 100%, #dbeafe 0%, #eff6ff 45%, #ffffff 70%);border-top-left-radius:100% 100%;border-top-right-radius:100% 100%;}
+        .lp-hero-inner{padding-top:56px;padding-bottom:104px;position:relative;z-index:2;}
+        .lp-hero-wave{position:absolute;left:0;right:0;bottom:-1px;height:56px;background:radial-gradient(120% 120% at 20% 100%, #dbeafe 0%, #eff6ff 45%, #ffffff 72%);border-top-left-radius:100% 100%;border-top-right-radius:100% 100%;pointer-events:none;z-index:1;}
+        .lp-hero-trust{display:flex;gap:12px 18px;flex-wrap:wrap;font-size:13px;color:#bfdbfe;line-height:1.5;position:relative;z-index:2;}
         .lp-pill{border-radius:999px;padding:12px 22px;font-weight:700;font-size:14px;display:inline-flex;align-items:center;gap:8px;cursor:pointer;text-decoration:none;border:none;}
         .lp-pill-primary{background:#2563eb;color:#fff;box-shadow:0 8px 20px rgba(37,99,235,.28);}
         .lp-pill-light{background:#fff;color:#0f2f63;}
@@ -93,8 +95,8 @@ export const LandingPage: React.FC = () => {
         .lp-section-alt{padding:72px 0;background:#f8fbff;}
         .lp-h2{font-size:clamp(26px,4vw,38px);font-weight:800;line-height:1.15;color:#0b244f;margin:0 0 12px;}
         .lp-sub{font-size:16px;color:#64748b;max-width:720px;line-height:1.7;}
-        @media (max-width: 960px){.lp-grid-2,.lp-grid-3,.lp-grid-4{grid-template-columns:1fr;}.lp-hero-mock{margin-top:20px;}}
-        @media (max-width: 640px){.lp-header-inner{flex-wrap:wrap;}.lp-nav{display:none;}.lp-section,.lp-section-alt{padding:52px 0;}}
+        @media (max-width: 960px){.lp-grid-2,.lp-grid-3,.lp-grid-4{grid-template-columns:1fr;}.lp-hero-mock{margin-top:20px;}.lp-hero-inner{padding-top:44px;padding-bottom:92px;}}
+        @media (max-width: 640px){.lp-header-inner{flex-wrap:wrap;}.lp-nav{display:none;}.lp-section,.lp-section-alt{padding:52px 0;}.lp-hero-inner{padding-top:36px;padding-bottom:84px;}.lp-hero-wave{height:40px;}}
       `}</style>
 
       {/* Cabeçalho */}
@@ -119,7 +121,7 @@ export const LandingPage: React.FC = () => {
 
       {/* Hero */}
       <section className="lp-hero">
-        <div className="lp-container lp-grid-2" style={{ paddingTop: 64, paddingBottom: 110, position: 'relative', zIndex: 2 }}>
+        <div className="lp-container lp-grid-2 lp-hero-inner">
           <div>
             <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, background: 'rgba(255,255,255,.12)', border: '1px solid rgba(255,255,255,.2)', padding: '8px 14px', borderRadius: 999, fontSize: 13, marginBottom: 18 }}>
               <ShieldCheck size={15} /> 7 dias grátis para testar · sem cartão
@@ -134,10 +136,10 @@ export const LandingPage: React.FC = () => {
               <Link to="/comece-agora" className="lp-pill lp-pill-light">Começar gratuitamente <ArrowRight size={16} /></Link>
               <button onClick={() => scrollTo('funcionalidades')} className="lp-pill lp-pill-outline">Conhecer a plataforma</button>
             </div>
-            <div style={{ display: 'flex', gap: 18, flexWrap: 'wrap', fontSize: 13, color: '#bfdbfe' }}>
-              <span style={{ display: 'flex', gap: 6, alignItems: 'center' }}><CheckCircle2 size={15} color="#34d399" /> Dados preservados</span>
-              <span style={{ display: 'flex', gap: 6, alignItems: 'center' }}><CheckCircle2 size={15} color="#34d399" /> Pagamento Pix seguro</span>
-              <span style={{ display: 'flex', gap: 6, alignItems: 'center' }}><CheckCircle2 size={15} color="#34d399" /> Suporte por e-mail</span>
+            <div className="lp-hero-trust">
+              <span style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}><CheckCircle2 size={15} color="#34d399" style={{ flexShrink: 0 }} /> Dados preservados</span>
+              <span style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}><CheckCircle2 size={15} color="#34d399" style={{ flexShrink: 0 }} /> Pagamento Pix seguro</span>
+              <span style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}><CheckCircle2 size={15} color="#34d399" style={{ flexShrink: 0 }} /> Suporte por e-mail</span>
             </div>
           </div>
           <div className="lp-hero-mock">
@@ -264,7 +266,7 @@ export const LandingPage: React.FC = () => {
                     <div style={{ display: 'flex', gap: 8 }}><CheckCircle2 size={16} color="#16a34a" /> <strong>{fornecedores}</strong>&nbsp;fornecedores</div>
                     <div style={{ display: 'flex', gap: 8 }}><CheckCircle2 size={16} color="#16a34a" /> 7 dias grátis para testar</div>
                   </div>
-                  <Link to={planHref(p)} onClick={() => onPlanClick(p)} className="lp-pill lp-pill-primary" style={{ width: '100%', justifyContent: 'center', boxSizing: 'border-box' }}>Come?ar 7 dias gr?tis</Link>
+                  <Link to={planHref(p)} onClick={() => onPlanClick(p)} className="lp-pill lp-pill-primary" style={{ width: '100%', justifyContent: 'center', boxSizing: 'border-box' }}>Começar 7 dias grátis</Link>
                 </div>
               );
             })}
@@ -339,10 +341,12 @@ export const LandingPage: React.FC = () => {
             </div>
           </div>
           <div>
-            <div style={{ fontWeight: 700, color: '#0b244f', marginBottom: 10 }}>Legal e contato</div>
+            <div style={{ fontWeight: 800, color: '#0b244f', marginBottom: 10 }}>Legal e contato</div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: 14, color: '#64748b' }}>
-              <a href="/terms.html" style={{ color: '#64748b', textDecoration: 'none' }}>Termos de Uso</a>
-              <a href="/privacy.html" style={{ color: '#64748b', textDecoration: 'none' }}>Política de Privacidade</a>
+              <Link to="/legal" style={{ color: '#64748b', textDecoration: 'none' }}>Legal</Link>
+              <Link to="/contato" style={{ color: '#64748b', textDecoration: 'none' }}>Contato</Link>
+              <Link to="/termos-de-uso" style={{ color: '#64748b', textDecoration: 'none' }}>Termos de Uso</Link>
+              <Link to="/politica-de-privacidade" style={{ color: '#64748b', textDecoration: 'none' }}>Política de Privacidade</Link>
               <a href="mailto:suporte@nexoscompras.com.br" style={{ color: '#64748b', textDecoration: 'none', display: 'flex', gap: 6, alignItems: 'center' }}><Mail size={14} /> suporte@nexoscompras.com.br</a>
             </div>
           </div>

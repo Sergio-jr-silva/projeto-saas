@@ -37,6 +37,10 @@ import { AjudaSuporte } from './pages/Tenant/AjudaSuporte';
 import { ImportacaoProdutos } from './pages/Tenant/ImportacaoProdutos';
 import { AdminSuporte } from './pages/Admin/AdminSuporte';
 import { LandingPage } from './pages/Public/LandingPage';
+import { TermosDeUso } from './pages/Public/TermosDeUso';
+import { PoliticaPrivacidade } from './pages/Public/PoliticaPrivacidade';
+import { Contato } from './pages/Public/Contato';
+import { Legal } from './pages/Public/Legal';
 import { RenovarAssinatura } from './pages/Tenant/RenovarAssinatura';
 
 const ProtectedRoute: React.FC<{ children: React.ReactNode; adminOnly?: boolean }> = ({
@@ -147,6 +151,12 @@ export const AppRoutes: React.FC = () => {
       <Route path="/cadastro" element={<RegisterTenant />} />
       <Route path="/comece-agora" element={<RegisterTenant />} />
       <Route path="/planos" element={<LandingPage />} />
+      <Route path="/termos-de-uso" element={<TermosDeUso />} />
+      <Route path="/politica-de-privacidade" element={<PoliticaPrivacidade />} />
+      <Route path="/contato" element={<Contato />} />
+      <Route path="/legal" element={<Legal />} />
+      <Route path="/terms.html" element={<Navigate to="/termos-de-uso" replace />} />
+      <Route path="/privacy.html" element={<Navigate to="/politica-de-privacidade" replace />} />
       <Route path="/checkout" element={<CheckoutRedirect />} />
       <Route path="/checkout/retorno" element={<CheckoutRedirect />} />
       <Route path="/:slug/login" element={<Login />} />
