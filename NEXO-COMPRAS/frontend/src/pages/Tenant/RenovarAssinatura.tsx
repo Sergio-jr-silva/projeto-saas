@@ -94,12 +94,12 @@ export const RenovarAssinatura: React.FC = () => {
         const st = String(a?.status || a?.statusAssinatura || '').toLowerCase();
         setStatusAssinatura(st);
         if (['ativa', 'active', 'trialing', 'trial'].some(x => st.includes(x))) {
-          // S? marca confirmada quando a fatura tamb?m indica paga/confirmada (ou n?o h? fatura pendente).
+          // Só marca confirmada quando a fatura também indica paga/confirmada (ou não há fatura pendente).
           if (!fatura || statusKey(fatura.status) === 'paid') setConfirmada(true);
         }
       }
     } catch (e: any) {
-      if (!silencioso) setErro(e.message || 'Nao foi possivel verificar o status agora.');
+      if (!silencioso) setErro(e.message || 'Não foi possível verificar o status agora.');
     } finally {
       if (!silencioso) setVerificando(false);
     }
@@ -123,7 +123,7 @@ export const RenovarAssinatura: React.FC = () => {
       const res = await api.post<Fatura>('/assinaturas/checkout', { planoId, ciclo: 'Mensal', formaPagamento: 'Pix' });
       aplicarFatura(res);
     } catch (e: any) {
-      const msg = e?.message || 'Nao foi possivel gerar a cobranca Pix.';
+      const msg = e?.message || 'Não foi possível gerar a cobrança Pix.';
       setErro(msg);
       setFatura((prev) => prev ? { ...prev, status: 'Erro' } : { id: '', numero: '', valor: planoSelecionado?.mensalidade || 0, status: 'Erro', descricao: planoSelecionado?.nome } as Fatura);
     } finally { setLoading(false); }
@@ -135,7 +135,7 @@ export const RenovarAssinatura: React.FC = () => {
       await navigator.clipboard.writeText(fatura.pixCopiaECola);
       setCopiado(true); setTimeout(() => setCopiado(false), 2000);
     } catch {
-      setErro('Nao foi possivel copiar automaticamente. Selecione e copie o codigo Pix.');
+      setErro('Não foi possível copiar automaticamente. Selecione e copie o código Pix.');
     }
   };
 
@@ -146,7 +146,7 @@ export const RenovarAssinatura: React.FC = () => {
     if (confirmada || k === 'paid') return { bg: '#f0fdf4', bd: '#bbf7d0', fg: '#166534', icon: <CheckCircle2 size={16} />, label: 'Pagamento confirmado' };
     if (k === 'expired') return { bg: '#fff7ed', bd: '#fed7aa', fg: '#9a3412', icon: <Clock size={16} />, label: 'Pagamento expirado' };
     if (k === 'canceled') return { bg: '#fef2f2', bd: '#fecaca', fg: '#991b1b', icon: <XCircle size={16} />, label: 'Pagamento cancelado/estornado' };
-    if (k === 'error') return { bg: '#fef2f2', bd: '#fecaca', fg: '#991b1b', icon: <AlertTriangle size={16} />, label: 'Erro ao gerar cobran?a' };
+    if (k === 'error') return { bg: '#fef2f2', bd: '#fecaca', fg: '#991b1b', icon: <AlertTriangle size={16} />, label: 'Erro ao gerar cobrança' };
     return { bg: '#eff6ff', bd: '#bfdbfe', fg: '#1e40af', icon: <Clock size={16} />, label: 'Aguardando pagamento Pix' };
   };
   const badge = statusBadge();
@@ -157,15 +157,15 @@ export const RenovarAssinatura: React.FC = () => {
         <h1 style={{ margin: 0, fontSize: 'clamp(26px,4vw,38px)', fontWeight: 800 }}>Finalize sua assinatura do Nexo Compras</h1>
         {trialExpired ? (
           <p style={{ margin: '10px 0 0', color: '#dbeafe', fontSize: 16, maxWidth: 760, lineHeight: 1.7 }}>
-            Seu per?odo gratuito chegou ao fim. Continue utilizando o Nexo Compras para organizar suas cota??es, comparar fornecedores e economizar nas compras da sua empresa.
+            Seu período gratuito chegou ao fim. Continue utilizando o Nexo Compras para organizar suas cotações, comparar fornecedores e economizar nas compras da sua empresa.
           </p>
         ) : (
           <p style={{ margin: '10px 0 0', color: '#dbeafe', fontSize: 16, maxWidth: 760, lineHeight: 1.7 }}>
-            Escolha seu plano, gere o Pix e tenha o acesso liberado automaticamente ap?s a confirma??o do pagamento.
+            Escolha seu plano, gere o Pix e tenha o acesso liberado automaticamente após a confirmação do pagamento.
           </p>
         )}
         <div style={{ marginTop: 14, display: 'inline-flex', gap: 8, alignItems: 'center', background: 'rgba(255,255,255,.12)', padding: '8px 12px', borderRadius: 10, fontSize: 13 }}>
-          <ShieldCheck size={16} color="#86efac" /> Seus dados est?o preservados (produtos, fornecedores, cota??es, pedidos e hist?rico).
+          <ShieldCheck size={16} color="#86efac" /> Seus dados estão preservados (produtos, fornecedores, cotações, pedidos e histórico).
         </div>
       </div>
 
@@ -175,8 +175,8 @@ export const RenovarAssinatura: React.FC = () => {
         <div style={{ background: '#f0fdf4', border: '1px solid #bbf7d0', color: '#166534', padding: 16, borderRadius: 10, marginBottom: 16, display: 'flex', gap: 10, alignItems: 'flex-start' }}>
           <CheckCircle2 size={22} />
           <div>
-            <div style={{ fontWeight: 800 }}>Pagamento confirmado! Seu acesso ao Nexo Compras est? liberado.</div>
-            <div style={{ fontSize: 13, marginTop: 4 }}>A confirma??o foi validada pelo sistema. Voc? j? pode voltar a usar o painel normalmente.</div>
+            <div style={{ fontWeight: 800 }}>Pagamento confirmado! Seu acesso ao Nexo Compras está liberado.</div>
+            <div style={{ fontSize: 13, marginTop: 4 }}>A confirmação foi validada pelo sistema. Você já pode voltar a usar o painel normalmente.</div>
             <a href={tenant?.slug ? `/${tenant.slug}/dashboard` : '/app'} style={{ display: 'inline-block', marginTop: 10, color: '#166534', fontWeight: 700 }}>Ir para o painel</a>
           </div>
         </div>
@@ -188,13 +188,13 @@ export const RenovarAssinatura: React.FC = () => {
           const selected = planoId === p.id;
           return (
             <button key={p.id} onClick={() => { setPlanoId(p.id); sessionStorage.setItem(PLAN_STORAGE_KEY, (p.slug || p.nome).toLowerCase()); }} style={{ textAlign: 'left', border: selected ? '2px solid #2563eb' : '1px solid #e5eaf2', borderRadius: 16, padding: 20, background: '#fff', cursor: 'pointer', position: 'relative', boxShadow: destaque ? '0 10px 24px rgba(37,99,235,.10)' : 'none' }}>
-              {destaque && <span style={{ position: 'absolute', top: -10, right: 16, background: '#2563eb', color: '#fff', fontSize: 11, fontWeight: 800, padding: '4px 10px', borderRadius: 999 }}>Melhor custo-benef?cio</span>}
+              {destaque && <span style={{ position: 'absolute', top: -10, right: 16, background: '#2563eb', color: '#fff', fontSize: 11, fontWeight: 800, padding: '4px 10px', borderRadius: 999 }}>Melhor custo-benefício</span>}
               <div style={{ fontWeight: 800, color: '#2563eb', textTransform: 'uppercase', fontSize: 13 }}>{p.nome}</div>
-              <div style={{ fontSize: 32, fontWeight: 800, color: '#0b244f', margin: '8px 0' }}>R$ {Number(p.mensalidade).toFixed(2).replace('.', ',')}<span style={{ fontSize: 13, color: '#64748b', fontWeight: 500 }}>/m?s</span></div>
+              <div style={{ fontSize: 32, fontWeight: 800, color: '#0b244f', margin: '8px 0' }}>R$ {Number(p.mensalidade).toFixed(2).replace('.', ',')}<span style={{ fontSize: 13, color: '#64748b', fontWeight: 500 }}>/mês</span></div>
               <div style={{ fontSize: 13, color: '#475569', lineHeight: 1.8 }}>
-                <div>? {limitLabel(p.maxProdutos, p.produtosIlimitados)} produtos</div>
-                <div>? {limitLabel(p.maxFornecedores, p.fornecedoresIlimitados)} fornecedores</div>
-                <div>? Cota??es, compara??o e pedidos</div>
+                <div>• {limitLabel(p.maxProdutos, p.produtosIlimitados)} produtos</div>
+                <div>• {limitLabel(p.maxFornecedores, p.fornecedoresIlimitados)} fornecedores</div>
+                <div>• Cotações, comparação e pedidos</div>
               </div>
               {selected && <div style={{ marginTop: 10, fontSize: 12, fontWeight: 700, color: '#2563eb' }}>Plano selecionado</div>}
             </button>
@@ -204,7 +204,7 @@ export const RenovarAssinatura: React.FC = () => {
 
       <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginBottom: 24 }}>
         <button className="btn btn-primary" onClick={gerarCobranca} disabled={loading || !planoId} style={{ padding: '12px 20px' }}>
-          <QrCode size={16} /> {loading ? 'Gerando cobran?a Pix...' : (fatura && (k === 'expired' || k === 'canceled' || k === 'error') ? 'Gerar nova cobran?a Pix' : 'Escolher meu plano e renovar acesso')}
+          <QrCode size={16} /> {loading ? 'Gerando cobrança Pix...' : (fatura && (k === 'expired' || k === 'canceled' || k === 'error') ? 'Gerar nova cobrança Pix' : 'Escolher meu plano e renovar acesso')}
         </button>
         {fatura && k !== 'paid' && !confirmada && <button className="btn btn-secondary" onClick={() => verificar(false)} disabled={verificando}><RefreshCw size={15} /> {verificando ? 'Verificando...' : 'Atualizar status do pagamento'}</button>}
       </div>
@@ -214,7 +214,7 @@ export const RenovarAssinatura: React.FC = () => {
           <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', alignItems: 'flex-start', marginBottom: 10 }}>
             <div>
               <h2 style={{ margin: '0 0 6px', fontSize: 20, fontWeight: 800, color: '#0b244f' }}>Pagamento Pix</h2>
-              <p style={{ margin: 0, color: '#64748b' }}>A confirma??o ? feita pelo sistema ap?s a valida??o do pagamento (webhook). O acesso n?o ? liberado pelo frontend.</p>
+              <p style={{ margin: 0, color: '#64748b' }}>A confirmação é feita pelo sistema após a validação do pagamento (webhook). O acesso não é liberado pelo frontend.</p>
             </div>
             <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, background: badge.bg, border: `1px solid ${badge.bd}`, color: badge.fg, padding: '8px 12px', borderRadius: 999, fontSize: 13, fontWeight: 700 }}>
               {badge.icon} {badge.label}
@@ -227,10 +227,10 @@ export const RenovarAssinatura: React.FC = () => {
                 <img src={normalizeQr(fatura.pixQrCode)} alt="QR Code Pix" style={{ maxWidth: 240, width: '100%', border: '1px solid #e5eaf2', borderRadius: 10 }} />
               ) : (
                 <div style={{ padding: 20, background: '#f8fafc', borderRadius: 8, color: '#64748b', minHeight: 180, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                  {k === 'paid' || confirmada ? 'Pagamento confirmado.' : k === 'expired' ? 'Cobran?a expirada. Gere uma nova cobran?a.' : k === 'canceled' ? 'Cobran?a cancelada/estornada.' : 'QR Code indispon?vel. Use o Pix Copia e Cola.'}
+                  {k === 'paid' || confirmada ? 'Pagamento confirmado.' : k === 'expired' ? 'Cobrança expirada. Gere uma nova cobrança.' : k === 'canceled' ? 'Cobrança cancelada/estornada.' : 'QR Code indisponível. Use o Pix Copia e Cola.'}
                 </div>
               )}
-              {k === 'pending' && <div style={{ marginTop: 8, fontSize: 12, color: '#64748b' }}>Aguardando confirma??o (atualiza??o autom?tica a cada 5s).</div>}
+              {k === 'pending' && <div style={{ marginTop: 8, fontSize: 12, color: '#64748b' }}>Aguardando confirmação (atualização automática a cada 5s).</div>}
             </div>
             <div>
               <div style={{ fontSize: 13, color: '#64748b' }}>Empresa</div>
@@ -239,8 +239,8 @@ export const RenovarAssinatura: React.FC = () => {
               <div style={{ fontWeight: 700, marginBottom: 8 }}>{planoSelecionado?.nome || fatura.descricao || 'Assinatura'}</div>
               <div style={{ fontSize: 13, color: '#64748b' }}>Valor</div>
               <div style={{ fontSize: 28, fontWeight: 800, color: '#0b244f', marginBottom: 8 }}>R$ {Number(fatura.valor || planoSelecionado?.mensalidade || 0).toFixed(2).replace('.', ',')}</div>
-              <div style={{ fontSize: 13, color: '#64748b' }}>Validade / vencimento da cobran?a</div>
-              <div style={{ marginBottom: 10 }}>{fatura.dataVencimento ? new Date(fatura.dataVencimento).toLocaleString('pt-BR') : '?'}</div>
+              <div style={{ fontSize: 13, color: '#64748b' }}>Validade / vencimento da cobrança</div>
+              <div style={{ marginBottom: 10 }}>{fatura.dataVencimento ? new Date(fatura.dataVencimento).toLocaleString('pt-BR') : '—'}</div>
               <div style={{ fontSize: 13, color: '#64748b' }}>Status</div>
               <div style={{ fontWeight: 700, marginBottom: 12 }}>{k === 'pending' ? 'Aguardando pagamento' : k === 'paid' ? 'Confirmado' : k === 'expired' ? 'Expirado' : k === 'canceled' ? 'Cancelado/estornado' : 'Erro'}</div>
 
@@ -248,14 +248,14 @@ export const RenovarAssinatura: React.FC = () => {
                 <>
                   <label style={{ fontSize: 12, fontWeight: 700, display: 'block', marginBottom: 6 }}>Pix Copia e Cola</label>
                   <textarea readOnly value={fatura.pixCopiaECola || ''} style={{ width: '100%', minHeight: 90, padding: 10, borderRadius: 8, border: '1px solid #e5eaf2', fontSize: 12, boxSizing: 'border-box' }} />
-                  <button className="btn btn-secondary" onClick={copiar} style={{ marginTop: 10 }}><Copy size={15} /> {copiado ? 'Copiado!' : 'Copiar c?digo Pix'}</button>
+                  <button className="btn btn-secondary" onClick={copiar} style={{ marginTop: 10 }}><Copy size={15} /> {copiado ? 'Copiado!' : 'Copiar código Pix'}</button>
                 </>
               )}
             </div>
           </div>
           {fatura.aviso && <div style={{ marginTop: 14, fontSize: 12, color: '#64748b' }}>{fatura.aviso}</div>}
-          {k === 'expired' && <div style={{ marginTop: 14, fontSize: 13, color: '#9a3412' }}>Esta cobran?a expirou. Gere uma nova cobran?a para continuar.</div>}
-          {k === 'canceled' && <div style={{ marginTop: 14, fontSize: 13, color: '#991b1b' }}>Esta cobran?a foi cancelada ou estornada. Gere uma nova cobran?a se desejar prosseguir.</div>}
+          {k === 'expired' && <div style={{ marginTop: 14, fontSize: 13, color: '#9a3412' }}>Esta cobrança expirou. Gere uma nova cobrança para continuar.</div>}
+          {k === 'canceled' && <div style={{ marginTop: 14, fontSize: 13, color: '#991b1b' }}>Esta cobrança foi cancelada ou estornada. Gere uma nova cobrança se desejar prosseguir.</div>}
         </div>
       )}
     </div>
