@@ -122,12 +122,18 @@ public class AuthController(
             || string.IsNullOrWhiteSpace(r.AdminEmail) || string.IsNullOrWhiteSpace(r.AdminNome)
             || string.IsNullOrWhiteSpace(r.AdminSenha) || string.IsNullOrWhiteSpace(r.Email))
             return BadRequest(new { erro = "Razão social, CNPJ, e-mails, nome do administrador e senha são obrigatórios." });
+        if (string.IsNullOrEmpty(r.AdminSenha) || r.AdminSenha.Length < 8)
+            return BadRequest(new { erro = "Senha muito curta." });
+        if (!r.AdminSenha.Any(char.IsDigit))
+            return BadRequest(new { erro = "Informe pelo menos um número." });
         if (!Secrets.PasswordIsStrong(r.AdminSenha))
-            return BadRequest(new { erro = "A senha deve ter ao menos 8 caracteres, com letras e números." });
-        if (!string.IsNullOrWhiteSpace(r.ConfirmacaoSenha) && r.AdminSenha != r.ConfirmacaoSenha)
-            return BadRequest(new { erro = "A confirmação da senha não corresponde à senha informada." });
-        if (!IsValidEmail(r.AdminEmail) || !IsValidEmail(r.Email))
-            return BadRequest(new { erro = "Os e-mails informados são inválidos." });
+            return BadRequest(new { erro = Secrets.PasswordPolicyMessage });
+        if (r.ConfirmacaoSenha is not null && r.AdminSenha != r.ConfirmacaoSenha)
+            return BadRequest(new { erro = "As senhas não coincidem." });
+        if (!InputValidators.IsValidEmail(r.AdminEmail) || !InputValidators.IsValidEmail(r.Email))
+            return BadRequest(new { erro = "Informe um endereço de e-mail válido." });
+        if (!InputValidators.TryNormalizePhoneBR(r.Telefone, out var normalizedPhone))
+            return BadRequest(new { erro = "Informe um número de telefone válido com DDD." });
 
         var cnpj = new string(r.Cnpj.Where(char.IsDigit).ToArray());
         if (!CnpjValidator.IsValid(cnpj))
@@ -187,7 +193,7 @@ public class AuthController(
             NomeFantasia = string.IsNullOrWhiteSpace(r.NomeFantasia) ? r.RazaoSocial.Trim() : r.NomeFantasia.Trim(),
             Cnpj = cnpj,
             Email = companyEmail,
-            Telefone = r.Telefone?.Trim() ?? string.Empty,
+            Telefone = normalizedPhone,
             Uf = (r.Uf ?? string.Empty).Trim().ToUpperInvariant(),
             Status = "Ativo",
             PlanoId = plano.Id,
@@ -249,18 +255,5 @@ public class AuthController(
     private static RegisterTenantPaymentResponse ToRegisterPaymentResponse(CadastroPendente cadastro) =>
         new(cadastro.Id, cadastro.Status, cadastro.Valor, cadastro.PixQrCode, cadastro.PixCopiaECola,
             cadastro.UrlPagamento, cadastro.ExpiraEm, "A empresa será ativada após confirmação do pagamento pelo provedor.");
-
-    private static bool IsValidEmail(string email)
-    {
-        try
-        {
-            var parsed = new MailAddress(email.Trim());
-            return string.Equals(parsed.Address, email.Trim(), StringComparison.OrdinalIgnoreCase);
-        }
-        catch (FormatException)
-        {
-            return false;
-        }
-    }
 }
 

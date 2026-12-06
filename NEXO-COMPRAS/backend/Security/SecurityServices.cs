@@ -31,9 +31,9 @@ public static class Secrets
     private static readonly HashSet<string> SenhasComuns = new(StringComparer.OrdinalIgnoreCase)
     { "senha12345", "password123", "12345678910", "qwerty12345", "admin12345", "mudar12345", "senha@12345", "password@123" };
 
-    /// <summary>Política: 10–128 caracteres, com maiúscula, minúscula e número; rejeita senhas triviais conhecidas.</summary>
+    /// <summary>Política: mínimo 8 caracteres, com pelo menos uma letra e um número; permite caracteres especiais; rejeita senhas triviais conhecidas.</summary>
     public static bool PasswordIsStrong(string? pwd) =>
-        !string.IsNullOrEmpty(pwd) && pwd.Length is >= 10 and <= 128 && pwd.Any(char.IsUpper) && pwd.Any(char.IsLower) && pwd.Any(char.IsDigit)
+        !string.IsNullOrEmpty(pwd) && pwd.Length >= 8 && pwd.Any(char.IsLetter) && pwd.Any(char.IsDigit)
         && !SenhasComuns.Contains(pwd);
 
     /// <summary>Senha temporária criptograficamente aleatória (16 caracteres) que atende à política.</summary>
@@ -46,7 +46,7 @@ public static class Secrets
         return new string(chars.ToArray());
     }
 
-    public const string PasswordPolicyMessage = "A senha deve ter de 10 a 128 caracteres, com letra maiúscula, minúscula e número.";
+    public const string PasswordPolicyMessage = "A senha deve ter pelo menos 8 caracteres, com pelo menos uma letra e um número.";
 
     /// <summary>BCrypt com fator de custo 12 (hashes antigos continuam válidos e são verificados normalmente).</summary>
     public static string HashPassword(string pwd) => BCrypt.Net.BCrypt.HashPassword(pwd, 12);
