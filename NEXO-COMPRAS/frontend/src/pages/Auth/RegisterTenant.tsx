@@ -1,9 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '../../services/api';
+import { useAuth } from '../../contexts/AuthContext';
 import { CnpjInput } from '../../components/CnpjInput';
 import { cleanCnpj, validarCnpj } from '../../utils/cnpj';
 import { Check, ArrowRight, ShieldCheck, CalendarDays } from 'lucide-react';
+
+const PLAN_STORAGE_KEY = 'nexo_selected_plan';
 
 type Plano = { id: string; slug?: string; nome: string; descricao?: string; mensalidade: number; maxUsuarios?: number; maxFiliais?: number; maxFornecedores?: number; maxProdutos?: number; maxCotacoesMes?: number; produtosIlimitados?: boolean; fornecedoresIlimitados?: boolean; destaque?: boolean };
 type TrialInfo = { status: string; planoId: string; planoNome: string; trialStartedAt: string; trialEndsAt: string; diasRestantes: number; avisoFimTeste: boolean };
@@ -14,6 +17,7 @@ const limitLabel = (n?: number, unlimited?: boolean) => (unlimited || n === 0 ? 
 export const RegisterTenant: React.FC = () => {
   const [params] = useSearchParams();
   const navigate = useNavigate();
+  const { setSession, tenant } = useAuth();
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [razaoSocial, setRazaoSocial] = useState('');
   const [nomeFantasia, setNomeFantasia] = useState('');
@@ -34,12 +38,17 @@ export const RegisterTenant: React.FC = () => {
     api.get<Plano[]>('/planos/publicos').then((res) => {
       const list = Array.isArray(res) ? res : [];
       setPlanos(list);
-      const wanted = (params.get('plano') || '').toLowerCase();
-      const byName = list.find(p => (p.slug || p.nome).toLowerCase() === wanted);
+      const wanted = (params.get('plano') || sessionStorage.getItem(PLAN_STORAGE_KEY) || '').toLowerCase();
+      const bySlug = list.find(p => String(p.slug || '').toLowerCase() === wanted);
+      const byName = list.find(p => p.nome.toLowerCase() === wanted);
       const plus = list.find(p => (p.slug || p.nome).toLowerCase() === 'plus') || list[0];
-      setPlanoId(byName?.id || plus?.id || '');
+      const chosen = bySlug || byName || plus || list[0];
+      if (chosen) {
+        setPlanoId(chosen.id);
+        sessionStorage.setItem(PLAN_STORAGE_KEY, (chosen.slug || chosen.nome).toLowerCase());
+      }
     }).catch(() => {
-      api.get<Plano[]>('/plans').then((res) => { const list = Array.isArray(res) ? res : []; setPlanos(list); setPlanoId(list[0]?.id || ''); }).catch(() => {});
+      api.get<Plano[]>('/plans').then((res) => { const list = Array.isArray(res) ? res : []; setPlanos(list); const wanted = (params.get('plano') || sessionStorage.getItem(PLAN_STORAGE_KEY) || '').toLowerCase(); const chosen = list.find(p => (p.slug||p.nome).toLowerCase()===wanted) || list[0]; if (chosen) { setPlanoId(chosen.id); sessionStorage.setItem(PLAN_STORAGE_KEY, (chosen.slug||chosen.nome).toLowerCase()); } }).catch(() => {});
     });
   }, [params]);
 
@@ -81,7 +90,14 @@ export const RegisterTenant: React.FC = () => {
         confirmacaoSenha: confirmarSenha,
         planoId,
       });
-      api.setToken(res.token);
+      // Persiste plano selecionado e atualiza sessao no AuthContext antes de navegar.
+      const chosen = planos.find(p => p.id === planoId);
+      if (chosen) sessionStorage.setItem(PLAN_STORAGE_KEY, (chosen.slug || chosen.nome).toLowerCase());
+      if (res?.token && res?.usuario) {
+        setSession(res.token, res.usuario, res.tenant ?? null);
+      } else {
+        api.setToken(res.token);
+      }
       setTrial(res.trial || null);
       setStep(3);
     } catch (err: any) {
@@ -111,8 +127,8 @@ export const RegisterTenant: React.FC = () => {
               <div style={{ background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: 10, padding: 14 }}><div style={{ fontSize: 12, color: '#1e40af' }}>Dias restantes</div><div style={{ fontWeight: 800, color: '#1e40af', display: 'flex', gap: 6, alignItems: 'center' }}><CalendarDays size={16} /> {dias} dias</div></div>
             </div>
             <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
-              <button className="btn btn-primary" onClick={() => navigate('/app')} style={{ padding: '12px 20px' }}>Entrar no sistema <ArrowRight size={16} /></button>
-              <button className="btn btn-secondary" onClick={() => navigate('/app/renovar')} style={{ padding: '12px 20px' }}>Contratar antecipadamente</button>
+              <button className="btn btn-primary" onClick={() => navigate(tenant?.slug ? `/${tenant.slug}/dashboard` : '/app')} style={{ padding: '12px 20px' }}>Entrar no sistema <ArrowRight size={16} /></button>
+              <button className="btn btn-secondary" onClick={() => { const chosen = planos.find(p => p.id === planoId); const pslug = (chosen?.slug || chosen?.nome || '').toLowerCase(); if (pslug) sessionStorage.setItem(PLAN_STORAGE_KEY, pslug); const q = pslug ? `?plano=${encodeURIComponent(pslug)}` : ''; navigate(tenant?.slug ? `/${tenant.slug}/renovar${q}` : `/app/renovar${q}`); }} style={{ padding: '12px 20px' }}>Contratar antecipadamente</button>
             </div>
           </div>
         </div>

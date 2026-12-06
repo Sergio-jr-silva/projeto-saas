@@ -9,18 +9,22 @@ using Nexo.Api.Services;
 namespace Nexo.Api.Controllers;
 
 [ApiController]
-[Route("api/[controller]")]
+[Route("api/webhooks")]
 [AllowAnonymous]
-public class WebhooksController(IAssinaturaService assinaturaService, ILogger<WebhooksController> logger) : ControllerBase
+public class WebhooksController(
+    IAssinaturaService assinaturaService,
+    AsaasConfiguration configuration,
+    ILogger<WebhooksController> logger) : ControllerBase
 {
     [HttpPost("pagamentos")]
+    [HttpPost("asaas")]
     [EnableRateLimiting("webhook")]
     public async Task<IActionResult> ProcessarWebhookPagamento([FromBody] AsaasWebhookPayload? payload)
     {
-        var configuredSecret = Environment.GetEnvironmentVariable("PAYMENT_WEBHOOK_SECRET");
+        var configuredSecret = configuration.WebhookToken;
         if (string.IsNullOrWhiteSpace(configuredSecret))
         {
-            logger.LogError("Webhook de pagamento recusado: PAYMENT_WEBHOOK_SECRET não está configurada.");
+            logger.LogError("Webhook de pagamento recusado: nenhum token de webhook do Asaas está configurado.");
             return StatusCode(StatusCodes.Status503ServiceUnavailable, new { erro = "Webhook de pagamento não configurado." });
         }
 

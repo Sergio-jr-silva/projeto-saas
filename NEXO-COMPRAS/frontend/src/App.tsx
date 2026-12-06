@@ -1,5 +1,5 @@
 import React from 'react';
-import { BrowserRouter, Routes, Route, Navigate, useParams } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useParams, useLocation } from 'react-router-dom';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { AppLayout } from './layouts/AppLayout';
 import { api } from './services/api';
@@ -128,6 +128,16 @@ const SlugRootRedirect: React.FC = () => {
   return <Navigate to={slug ? `/${slug}/dashboard` : '/dashboard'} replace />;
 };
 
+const CheckoutRedirect: React.FC = () => {
+  const { user, tenant, loading } = useAuth();
+  const location = useLocation();
+  const search = location.search || '';
+  if (loading) return <div style={{ padding: 40, textAlign: 'center' }}>Carregando...</div>;
+  if (!user) return <Navigate to={`/comece-agora${search}`} replace />;
+  const dest = tenant?.slug ? `/${tenant.slug}/renovar${search}` : `/app/renovar${search}`;
+  return <Navigate to={dest} replace />;
+};
+
 export const AppRoutes: React.FC = () => {
   return (
     <Routes>
@@ -137,8 +147,8 @@ export const AppRoutes: React.FC = () => {
       <Route path="/cadastro" element={<RegisterTenant />} />
       <Route path="/comece-agora" element={<RegisterTenant />} />
       <Route path="/planos" element={<LandingPage />} />
-      <Route path="/checkout" element={<Navigate to="/app/renovar" replace />} />
-      <Route path="/checkout/retorno" element={<Navigate to="/app/renovar" replace />} />
+      <Route path="/checkout" element={<CheckoutRedirect />} />
+      <Route path="/checkout/retorno" element={<CheckoutRedirect />} />
       <Route path="/:slug/login" element={<Login />} />
 
       {/* Portal do fornecedor */}
@@ -270,6 +280,8 @@ export const AppRoutes: React.FC = () => {
       >
         <Route index element={<SlugRootRedirect />} />
         <Route path="dashboard" element={<TenantDashboard />} />
+        <Route path="renovar" element={<RenovarAssinatura />} />
+        <Route path="pagamentos" element={<Assinatura />} />
         <Route path="produtos" element={<Produtos />} />
         <Route path="produtos/importar" element={<ImportacaoProdutos />} />
         <Route path="fornecedores" element={<Fornecedores />} />

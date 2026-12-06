@@ -9,6 +9,7 @@ interface AuthContextType {
   login: (email: string, senha: string, slug?: string) => Promise<{ user: User; tenant: TenantSummary | null }>;
   logout: () => void;
   refreshUser: () => Promise<void>;
+  setSession: (token: string, user: User, tenant: TenantSummary | null) => void;
 }
 
 const AuthContext = createContext<AuthContextType>({} as AuthContextType);
@@ -41,15 +42,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   }, []);
 
+  const setSession = (token: string, nextUser: User, nextTenant: TenantSummary | null) => {
+    api.setToken(token);
+    setUser(nextUser);
+    setTenant(nextTenant);
+  };
+
   const login = async (email: string, senha: string, slug?: string) => {
     const res = await api.post<{ token: string; usuario: User; tenant: TenantSummary | null }>('/auth/login', {
       email,
       senha,
       slug,
     });
-    api.setToken(res.token);
-    setUser(res.usuario);
-    setTenant(res.tenant);
+    setSession(res.token, res.usuario, res.tenant);
     return { user: res.usuario, tenant: res.tenant };
   };
 
@@ -62,7 +67,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   return (
-    <AuthContext.Provider value={{ user, tenant, loading, login, logout, refreshUser }}>
+    <AuthContext.Provider value={{ user, tenant, loading, login, logout, refreshUser, setSession }}>
       {children}
     </AuthContext.Provider>
   );

@@ -96,6 +96,7 @@ public class NexoDbContext : DbContext
             e.Property(x => x.RazaoSocial).HasMaxLength(200).IsRequired();
             e.Property(x => x.NomeFantasia).HasMaxLength(200);
             e.Property(x => x.Cnpj).HasMaxLength(20).IsRequired();
+            e.Property(x => x.AsaasCustomerId).HasMaxLength(120);
             e.Property(x => x.Status).HasMaxLength(20);
             e.Property(x => x.ModuloContratado).HasMaxLength(40);
             e.Property(x => x.VolumeUtilizacao).HasMaxLength(20);

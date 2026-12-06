@@ -136,7 +136,8 @@ public sealed class SubscriptionAccessMiddleware(RequestDelegate next, IEmailSer
             || path == "/api/assinaturas/checkout"
             || path == "/api/assinaturas/reativar"
             || path == "/api/assinaturas/cancelar"
-            || path == "/api/webhooks/pagamentos"))
+            || path == "/api/webhooks/pagamentos"
+            || path == "/api/webhooks/asaas"))
             return true;
 
         if (isGet && path.StartsWithSegments("/api/tenants/resolve"))

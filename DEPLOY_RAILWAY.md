@@ -238,11 +238,16 @@ Copie `.env.example` para `.env` e preencha com os valores do proprietário. Nun
 | `ADMIN_BOOTSTRAP_EMAIL` / `ADMIN_BOOTSTRAP_PASSWORD` | Sim | Usuário administrador master de bootstrap. Sem senha fixa no código |
 | `STORAGE_ROOT` | Sim | Diretório de armazenamento persistente (volume Railway `/app/storage` ou bucket S3) |
 | `CORS_ALLOWED_ORIGINS` | Sim | Origens permitidas em produção (sem `*`) |
-| `PAYMENT_GATEWAY` | Sim | Provedor Pix escolhido (asaas, mercado_pago, stripe...) — com autorização do proprietário |
-| `PAYMENT_API_KEY` / `PAYMENT_WEBHOOK_SECRET` | Sim | Credenciais e segredo de webhook do provedor Pix |
+| `ASAAS_API_KEY` | Sim para cobrança Pix | Chave privada da conta Asaas; nunca registrar em logs ou versionar |
+| `ASAAS_ENVIRONMENT` | Sim para cobrança Pix | `sandbox` (padrão seguro) ou `production`; define a URL oficial se `ASAAS_BASE_URL` não estiver definida |
+| `ASAAS_BASE_URL` | Não | URL HTTPS opcional terminada em `/v3/`; sobrescreve a URL definida pelo ambiente |
+| `ASAAS_WEBHOOK_TOKEN` | Sim para webhooks | Token configurado no Asaas; `PAYMENT_WEBHOOK_SECRET` é aceito como fallback de compatibilidade |
+| `PAYMENT_GATEWAY` | Não | `Asaas` opcional; se omitida e `ASAAS_API_KEY` estiver definida, Asaas é selecionado automaticamente |
 | `SMTP_HOST` / `SMTP_PORT` / `SMTP_USER` / `SMTP_PASS` | Sim | Servidor de e-mail transacional (quando o proprietário fornecer a conta) |
 | `EMAIL_FROM` / `EMAIL_FROM_NAME` | Sim | Remetente (`suporte@nexoscompras.com.br`, pendente de criação pelo proprietário) |
 | `FRONTEND_URL` / `LANDING_URL` / `API_URL` / `PORTAL_BASE_URL` | Sim | URLs oficiais do domínio `nexoscompras.com.br` |
+
+Configure o webhook Asaas para `https://<dominio-da-api>/api/webhooks/asaas` e envie o token no header `asaas-access-token`. A rota compatível `POST /api/webhooks/pagamentos` permanece disponível.
 
 ## 8. DOMÍNIO nexoscompras.com.br — DNS E HTTPS (Railway)
 

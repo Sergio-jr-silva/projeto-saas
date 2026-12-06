@@ -1,8 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { CheckCircle2, ArrowRight, BarChart3, Users, Package, FileText, TrendingDown, Clock, ShieldCheck, Mail, ChevronDown, ChevronUp, Upload } from 'lucide-react';
 import { api } from '../../services/api';
 import { useAuth } from '../../contexts/AuthContext';
+
+const PLAN_STORAGE_KEY = 'nexo_selected_plan';
 
 type Plano = {
   id: string; slug?: string; nome: string; descricao?: string; mensalidade: number;
@@ -32,22 +34,37 @@ const limitLabel = (n?: number, unlimited?: boolean) => (unlimited || n === 0 ? 
 export const LandingPage: React.FC = () => {
   const { user, tenant, loading } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const [planos, setPlanos] = useState<Plano[]>(PLANOS_FALLBACK);
   const [faqOpen, setFaqOpen] = useState<number | null>(0);
+  const isPlanosRoute = location.pathname === '/planos';
 
   useEffect(() => {
     if (loading) return;
-    if (user) {
-      const status = (tenant?.situacaoFinanceira || '').toLowerCase();
-      // Se backend sinalizar bloqueio pelo tenant, manda para renovação; caso contrário dashboard
-      if (status.includes('trial_expir') || status.includes('suspens') || status.includes('inadimpl')) {
-        navigate(tenant?.slug ? `/${tenant.slug}/renovar` : '/app/renovar', { replace: true });
-      } else {
-        const isAdmin = user.perfil === 'PlatformAdmin' || user.perfil === 'AdministradorGeral';
-        navigate(isAdmin ? '/admin' : (tenant?.slug ? `/${tenant.slug}/dashboard` : '/dashboard'), { replace: true });
-      }
+    if (!user) return;
+    // Em /planos, usuario autenticado NAO e expulso automaticamente: pode ver os planos e escolher renovacao.
+    if (isPlanosRoute) return;
+    const status = (tenant?.situacaoFinanceira || '').toLowerCase();
+    // Se backend sinalizar bloqueio pelo tenant, manda para renovacao; caso contrario dashboard
+    if (status.includes('trial_expir') || status.includes('suspens') || status.includes('inadimpl')) {
+      navigate(tenant?.slug ? `/${tenant.slug}/renovar` : '/app/renovar', { replace: true });
+    } else {
+      const isAdmin = user.perfil === 'PlatformAdmin' || user.perfil === 'AdministradorGeral';
+      navigate(isAdmin ? '/admin' : (tenant?.slug ? `/${tenant.slug}/dashboard` : '/dashboard'), { replace: true });
     }
-  }, [user, tenant, loading, navigate]);
+  }, [user, tenant, loading, navigate, isPlanosRoute]);
+
+  const planHref = (p: Plano) => {
+    const slug = (p.slug || p.nome).toLowerCase();
+    // Autenticado com empresa -> renovacao; autenticado sem empresa -> completar cadastro; visitante -> cadastro.
+    if (user && tenant) return tenant.slug ? `/${tenant.slug}/renovar?plano=${encodeURIComponent(slug)}` : `/app/renovar?plano=${encodeURIComponent(slug)}`;
+    return `/comece-agora?plano=${encodeURIComponent(slug)}`;
+  };
+
+  const onPlanClick = (p: Plano) => {
+    const slug = (p.slug || p.nome).toLowerCase();
+    try { sessionStorage.setItem(PLAN_STORAGE_KEY, slug); } catch {}
+  };
 
   useEffect(() => {
     api.get<Plano[]>('/planos/publicos').then((res) => {
@@ -247,7 +264,7 @@ export const LandingPage: React.FC = () => {
                     <div style={{ display: 'flex', gap: 8 }}><CheckCircle2 size={16} color="#16a34a" /> <strong>{fornecedores}</strong>&nbsp;fornecedores</div>
                     <div style={{ display: 'flex', gap: 8 }}><CheckCircle2 size={16} color="#16a34a" /> 7 dias grátis para testar</div>
                   </div>
-                  <Link to={`/comece-agora?plano=${encodeURIComponent((p.slug || p.nome).toLowerCase())}`} className="lp-pill lp-pill-primary" style={{ width: '100%', justifyContent: 'center', boxSizing: 'border-box' }}>Começar 7 dias grátis</Link>
+                  <Link to={planHref(p)} onClick={() => onPlanClick(p)} className="lp-pill lp-pill-primary" style={{ width: '100%', justifyContent: 'center', boxSizing: 'border-box' }}>Come?ar 7 dias gr?tis</Link>
                 </div>
               );
             })}

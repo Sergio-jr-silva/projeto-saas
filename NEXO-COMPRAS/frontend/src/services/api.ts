@@ -69,6 +69,16 @@ class ApiService {
     localStorage.removeItem('nexo_token');
   }
 
+    private isPublicRoute(pathname: string): boolean {
+    const p = (pathname || '/').toLowerCase();
+    if (p === '/' || p === '/planos' || p === '/cadastro' || p === '/comece-agora' || p === '/checkout' || p === '/checkout/retorno' || p === '/login' || p === '/recuperar-senha') return true;
+    if (p.startsWith('/cotacao/')) return true;
+    if (p.startsWith('/portal-servico/')) return true;
+    // slugged login (/:slug/login)
+    if (/^\/[^/]+\/login\/?$/.test(p)) return true;
+    return false;
+  }
+
   private async request<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
     const token = this.getToken();
     const headers: Record<string, string> = {
@@ -93,11 +103,17 @@ class ApiService {
 
     if (response.status === 401 && !endpoint.startsWith('/auth/login')) {
       this.clearToken();
-      const loginPath = activeSlug ? `/${activeSlug}/login` : '/login';
-      if (window.location.pathname !== loginPath && !window.location.pathname.endsWith('/login')) {
-        window.location.href = loginPath;
+      const pathname = window.location.pathname;
+      const onPublic = this.isPublicRoute(pathname);
+      const isSessionProbe = endpoint.startsWith('/auth/me');
+      // Em rotas publicas ou na sondagem de sessao (/auth/me) com token expirado: limpar token silenciosamente, sem redirect para /login.
+      if (!onPublic && !isSessionProbe) {
+        const loginPath = activeSlug ? `/${activeSlug}/login` : '/login';
+        if (pathname !== loginPath && !pathname.endsWith('/login')) {
+          window.location.href = loginPath;
+        }
       }
-      throw new Error('Sessão expirada. Faça login novamente.');
+      throw new Error('Sessao expirada. Faca login novamente.');
     }
 
     const data = await response.json().catch(() => ({}));
@@ -165,10 +181,16 @@ class ApiService {
     });
     if (response.status === 401) {
       this.clearToken();
-      if (!window.location.pathname.startsWith('/login')) {
-        window.location.href = '/login';
+      const pathname = window.location.pathname;
+      const onPublic = this.isPublicRoute(pathname);
+      if (!onPublic) {
+        const activeSlug = getActiveCompanySlugFromUrl();
+        const loginPath = activeSlug ? `/${activeSlug}/login` : '/login';
+        if (pathname !== loginPath && !pathname.endsWith('/login')) {
+          window.location.href = loginPath;
+        }
       }
-      throw new Error('Sessão expirada. Faça login novamente.');
+      throw new Error('Sessao expirada. Faca login novamente.');
     }
     const data = await response.json().catch(() => ({}));
     if (!response.ok) {
@@ -204,9 +226,13 @@ class ApiService {
       if (response.status === 401) {
         if (popup) popup.close();
         this.clearToken();
-        const loginPath = activeSlug ? `/${activeSlug}/login` : '/login';
-        if (window.location.pathname !== loginPath && !window.location.pathname.endsWith('/login')) {
-          window.location.href = loginPath;
+        const pathname = window.location.pathname;
+        const onPublic = this.isPublicRoute(pathname);
+        if (!onPublic) {
+          const loginPath = activeSlug ? `/${activeSlug}/login` : '/login';
+          if (pathname !== loginPath && !pathname.endsWith('/login')) {
+            window.location.href = loginPath;
+          }
         }
         return;
       }
