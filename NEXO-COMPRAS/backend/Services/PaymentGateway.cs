@@ -114,19 +114,18 @@ public sealed class AsaasPaymentGateway(
             || string.IsNullOrWhiteSpace(request.ExternalReference))
             throw new ArgumentException("Dados inválidos para criar uma cobrança Pix.");
 
-        var customerId = string.IsNullOrWhiteSpace(request.CustomerId)
-            ? await FindOrCreateCustomerAsync(request, cnpj, cancellationToken)
-            : request.CustomerId.Trim();
+        var usedStoredCustomer = !string.IsNullOrWhiteSpace(request.CustomerId);
+        var customerId = usedStoredCustomer
+            ? request.CustomerId!.Trim()
+            : await FindOrCreateCustomerAsync(request, cnpj, cancellationToken);
 
-        var paymentResponse = await httpClient.PostAsJsonAsync("payments", new
+        var paymentResponse = await CreatePaymentRequestAsync(customerId, request, cancellationToken);
+        if (usedStoredCustomer && paymentResponse.StatusCode is System.Net.HttpStatusCode.BadRequest or System.Net.HttpStatusCode.NotFound)
         {
-            customer = customerId,
-            billingType = "PIX",
-            value = decimal.Round(request.Value, 2),
-            dueDate = request.DueDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
-            description = request.Description,
-            externalReference = request.ExternalReference
-        }, JsonOptions, cancellationToken);
+            logger.LogInformation("Cliente Asaas armazenado não encontrado no ambiente atual; recriando/buscando por CNPJ.");
+            customerId = await FindOrCreateCustomerAsync(request, cnpj, cancellationToken);
+            paymentResponse = await CreatePaymentRequestAsync(customerId, request, cancellationToken);
+        }
         using var paymentBody = await ReadSuccessAsync(paymentResponse, cancellationToken);
         var paymentId = GetString(paymentBody.RootElement, "id");
         if (string.IsNullOrWhiteSpace(paymentId))
@@ -180,6 +179,20 @@ public sealed class AsaasPaymentGateway(
                 DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal,
                 out var due) ? due : null);
     }
+
+    private Task<HttpResponseMessage> CreatePaymentRequestAsync(
+        string customerId,
+        PixChargeRequest request,
+        CancellationToken cancellationToken) =>
+        httpClient.PostAsJsonAsync("payments", new
+        {
+            customer = customerId,
+            billingType = "PIX",
+            value = decimal.Round(request.Value, 2),
+            dueDate = request.DueDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+            description = request.Description,
+            externalReference = request.ExternalReference
+        }, JsonOptions, cancellationToken);
 
     private async Task<string> FindOrCreateCustomerAsync(
         PixChargeRequest request,
