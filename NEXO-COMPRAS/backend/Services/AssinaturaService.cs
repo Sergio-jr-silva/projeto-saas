@@ -268,9 +268,12 @@ public class AssinaturaService(
         catch (Exception ex) when (ex is InvalidOperationException or HttpRequestException or TaskCanceledException)
         {
             logger?.LogError(ex, "Não foi possível gerar a cobrança Pix da fatura {FaturaId}.", fatura.Id);
+            var motivo = ex is InvalidOperationException && !string.IsNullOrWhiteSpace(ex.Message)
+                ? ex.Message.TrimEnd('.')
+                : "falha de comunicação com o provedor";
             return ToFaturaDto(
                 fatura,
-                "A fatura foi registrada, mas o gateway não gerou o Pix. Verifique a configuração e tente novamente.",
+                $"A fatura foi registrada, mas o gateway não gerou o Pix ({motivo}). Verifique a configuração e tente novamente.",
                 plano.Nome,
                 tenant.NomeFantasia);
         }

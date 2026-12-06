@@ -228,6 +228,8 @@ public sealed class AsaasPaymentGateway(
         httpClient.BaseAddress = configuration.ResolveBaseAddress();
         httpClient.DefaultRequestHeaders.Remove("access_token");
         httpClient.DefaultRequestHeaders.TryAddWithoutValidation("access_token", configuration.ApiKey);
+        httpClient.DefaultRequestHeaders.Remove("User-Agent");
+        httpClient.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", "NexoCompras-API/1.0");
         httpClient.DefaultRequestHeaders.Accept.Clear();
         httpClient.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
     }
