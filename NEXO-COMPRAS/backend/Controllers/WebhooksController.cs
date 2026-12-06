@@ -51,7 +51,7 @@ public class WebhooksController(
 
         var processado = await assinaturaService.ProcessarWebhookAsync(internalPayload);
         if (!processado)
-            return NotFound(new { erro = "Fatura ou transação não encontrada para processamento." });
+            return Ok(new { ok = true, processado = false, ignorado = true, timestamp = DateTime.UtcNow });
 
         return Ok(new { ok = true, processado = true, timestamp = DateTime.UtcNow });
     }
