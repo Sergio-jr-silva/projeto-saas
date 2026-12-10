@@ -3,6 +3,7 @@ import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { CheckCircle2, ArrowRight, BarChart3, Users, Package, FileText, TrendingDown, Clock, ShieldCheck, Mail, ChevronDown, ChevronUp, Upload } from 'lucide-react';
 import { api } from '../../services/api';
 import { useAuth } from '../../contexts/AuthContext';
+import { trackEvent } from '../../utils/tracking';
 
 const PLAN_STORAGE_KEY = 'nexo_selected_plan';
 
@@ -64,7 +65,12 @@ export const LandingPage: React.FC = () => {
   const onPlanClick = (p: Plano) => {
     const slug = (p.slug || p.nome).toLowerCase();
     try { sessionStorage.setItem(PLAN_STORAGE_KEY, slug); } catch {}
+    trackEvent('plan_select_click', { plan_slug: slug });
   };
+
+  useEffect(() => {
+    trackEvent('landing_page_view', { route: location.pathname });
+  }, [location.pathname]);
 
   useEffect(() => {
     api.get<Plano[]>('/planos/publicos').then((res) => {
@@ -72,7 +78,10 @@ export const LandingPage: React.FC = () => {
     }).catch(() => {});
   }, []);
 
-  const scrollTo = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  const scrollTo = (id: string) => {
+    if (id === 'planos') trackEvent('plan_interest_click', { source: 'landing_scroll' });
+    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
 
   return (
     <div style={{ fontFamily: 'Inter, system-ui, -apple-system, sans-serif', color: '#0f172a', background: '#fff' }}>

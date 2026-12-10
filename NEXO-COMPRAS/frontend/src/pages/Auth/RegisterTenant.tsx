@@ -13,6 +13,7 @@ import {
   normalizeEmail,
   normalizePhoneStorageBR,
 } from '../../utils/validation';
+import { trackEvent } from '../../utils/tracking';
 
 const PLAN_STORAGE_KEY = 'nexo_selected_plan';
 
@@ -44,6 +45,10 @@ export const RegisterTenant: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [erro, setErro] = useState('');
   const [trial, setTrial] = useState<TrialInfo | null>(null);
+
+  useEffect(() => {
+    trackEvent('signup_started', { plan_slug: params.get('plano') || undefined });
+  }, []);
 
   useEffect(() => {
     api.get<Plano[]>('/planos/publicos').then((res) => {
@@ -125,6 +130,7 @@ export const RegisterTenant: React.FC = () => {
       // Persiste plano selecionado e atualiza sessao no AuthContext antes de navegar.
       const chosen = planos.find(p => p.id === planoId);
       if (chosen) sessionStorage.setItem(PLAN_STORAGE_KEY, (chosen.slug || chosen.nome).toLowerCase());
+      trackEvent('signup_completed', { plan_slug: (chosen?.slug || chosen?.nome || '').toLowerCase() });
       if (res?.token && res?.usuario) {
         setSession(res.token, res.usuario, res.tenant ?? null);
       } else {

@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { api } from '../../services/api';
 import { useAuth } from '../../contexts/AuthContext';
+import { trackEvent } from '../../utils/tracking';
 import { CheckCircle2, Copy, QrCode, RefreshCw, ShieldCheck, AlertTriangle, Clock, XCircle } from 'lucide-react';
 
 type Plano = { id: string; slug?: string; nome: string; descricao?: string; mensalidade: number; maxProdutos?: number; maxFornecedores?: number; produtosIlimitados?: boolean; fornecedoresIlimitados?: boolean; destaque?: boolean };
@@ -42,6 +43,7 @@ export const RenovarAssinatura: React.FC = () => {
   const [confirmada, setConfirmada] = useState(false);
   const [statusAssinatura, setStatusAssinatura] = useState<string>('');
   const pollRef = useRef<number | null>(null);
+  const trackedPaidRef = useRef<string | null>(null);
 
   const wantedPlan = (params.get('plano') || sessionStorage.getItem(PLAN_STORAGE_KEY) || '').toLowerCase();
 
@@ -116,12 +118,22 @@ export const RenovarAssinatura: React.FC = () => {
     return undefined;
   }, [fatura?.id, fatura?.status, confirmada]);
 
+  // Dispara evento de pagamento confirmado apenas quando o backend confirma o pagamento.
+  useEffect(() => {
+    if (confirmada && fatura?.id && trackedPaidRef.current !== fatura.id) {
+      trackedPaidRef.current = fatura.id;
+      trackEvent('payment_confirmed', { plan_slug: (planoSelecionado?.slug || planoSelecionado?.nome || '').toLowerCase(), value: fatura.valor });
+      trackEvent('subscription_activated', { plan_slug: (planoSelecionado?.slug || planoSelecionado?.nome || '').toLowerCase(), value: fatura.valor });
+    }
+  }, [confirmada, fatura?.id, fatura?.valor, planoSelecionado]);
+
   const gerarCobranca = async () => {
     if (!planoId) return;
     setErro(''); setLoading(true); setConfirmada(false);
     try {
       const res = await api.post<Fatura>('/assinaturas/checkout', { planoId, ciclo: 'Mensal', formaPagamento: 'Pix' });
       aplicarFatura(res);
+      trackEvent('checkout_started', { plan_slug: (planoSelecionado?.slug || planoSelecionado?.nome || '').toLowerCase(), value: res?.valor || planoSelecionado?.mensalidade });
     } catch (e: any) {
       const msg = e?.message || 'Não foi possível gerar a cobrança Pix.';
       setErro(msg);
